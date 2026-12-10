@@ -71,12 +71,16 @@ jobs:
           echo "version_code=$VERSION_CODE (file=$FILE_CODE)"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
+      - name: Check keystore secret length
+        shell: bash
+        run: printf '%s' "$KEYSTORE_BASE64" | wc -c
+
       - name: Restore upload key
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/qist-retailer-upload.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d -i > "$RUNNER_TEMP/qist-retailer-upload.jks"
 
       - name: Build signed Android App Bundle
         env:
