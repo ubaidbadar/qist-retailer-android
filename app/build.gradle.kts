@@ -17,10 +17,12 @@ android {
         applicationId = "pk.qist.retailer"
         minSdk = 24
         targetSdk = 37
-        val defaultVersionCode = listOf(
+        // build-retailer.txt holds the last published code (0 = none published yet),
+        // so local builds without an explicit versionCode must use at least 1.
+        val defaultVersionCode = (listOf(
             rootProject.file("build-retailer.txt"),
             project.file("build-retailer.txt")
-        ).find { it.isFile }?.readText()?.trim()?.toIntOrNull() ?: 1
+        ).find { it.isFile }?.readText()?.trim()?.toIntOrNull() ?: 1).coerceAtLeast(1)
 
         versionCode = providers.gradleProperty("qist.retailer.versionCode")
             .map { it.toInt() }
