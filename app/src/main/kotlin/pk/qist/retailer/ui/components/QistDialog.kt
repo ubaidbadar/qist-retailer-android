@@ -33,6 +33,7 @@ internal fun QistDialog(
     destructive: Boolean = false,
     busy: Boolean = false,
     error: String? = null,
+    content: @Composable (() -> Unit)? = null,
 ) {
     val confirmAction: @Composable () -> Unit = {
         Button(onClick = onConfirm, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -62,6 +63,7 @@ internal fun QistDialog(
                     if (destructive) DestructiveBackground else BlueBackground, 64, iconSize = 30)
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                 Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                content?.invoke()
                 if (error != null) Text(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     color = Destructive, textAlign = TextAlign.Center)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {

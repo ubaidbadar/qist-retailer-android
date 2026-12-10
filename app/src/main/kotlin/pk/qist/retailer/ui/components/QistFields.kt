@@ -119,11 +119,12 @@ internal fun PasswordField(
     password: String,
     creating: Boolean = false,
     enabled: Boolean = true,
+    label: String? = null,
     onChange: (String) -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
     Column {
-        Text(copy("Password", "پاس ورڈ"), style = MaterialTheme.typography.titleMedium)
+        Text(label ?: copy("Password", "پاس ورڈ"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = password,
