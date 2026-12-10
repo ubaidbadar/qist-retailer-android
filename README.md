@@ -7,7 +7,8 @@ A standalone Jetpack Compose starter extracted from the Qist Customer design sys
 - Original Qist palette, Inter typography (400/500/600/700), shape and spacing tokens, responsive viewport and English/Urdu helper.
 - Buttons, cards, detail rows, badges, phone/password/OTP fields, generic text field, dialog, bottom sheet, local overlay, navigation bar, skeleton, snackbar, empty state and pull-to-refresh.
 - Original vector icons, brand/launcher assets and Inter font license.
-- A local interactive component gallery; it is a showcase, not retailer business functionality.
+- 86 native retailer screen previews. Launch into the owner dashboard, follow the linked flows, or open **More → Browse screen previews** for staff, onboarding, empty, offline and planned states. The original component gallery is available from that index.
+- Preview data is local. External operations such as account sign-in, recording a payment, scanning a real device and issuing a phone command are simulated.
 
 ## What's excluded
 
