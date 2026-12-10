@@ -25,4 +25,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.coroutines.android)
+    testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }

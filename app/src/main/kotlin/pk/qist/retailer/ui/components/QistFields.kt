@@ -39,7 +39,7 @@ internal fun normalizePhone(input: String): String {
 }
 
 @Composable
-internal fun PhoneField(phone: String, error: Boolean, onChange: (String) -> Unit) {
+internal fun PhoneField(phone: String, error: Boolean, enabled: Boolean = true, onChange: (String) -> Unit) {
     val label = copy("Phone number", "فون نمبر")
     Text(label, style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
@@ -57,6 +57,7 @@ internal fun PhoneField(phone: String, error: Boolean, onChange: (String) -> Uni
             }
             OutlinedTextField(
                 value = phone,
+                enabled = enabled,
                 onValueChange = onChange,
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp)
                     .semantics { contentDescription = label; contentType = ContentType.PhoneNumber + ContentType.Username },

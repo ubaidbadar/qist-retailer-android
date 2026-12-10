@@ -14,6 +14,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import pk.qist.retailer.core.*
 import pk.qist.retailer.R
 import pk.qist.retailer.ui.components.*
 import pk.qist.retailer.ui.layout.QistViewport
@@ -88,7 +90,7 @@ internal fun DesignGallery() {
                             }
                         }
                     }
-                    GalleryTab.Fields -> FieldExamples()
+                    GalleryTab.Fields -> FieldExamples { scope.launch { snackbar.qistMessage("Example form submitted") } }
                     GalleryTab.Feedback -> {
                         Panel {
                             Text("Loading skeleton", style = MaterialTheme.typography.titleLarge)
@@ -105,6 +107,7 @@ internal fun DesignGallery() {
                             }
                         }
                         SecondaryAction("Show error snackbar", { scope.launch { snackbar.qistMessage("Example error", error = true) } })
+                        QueryExamples()
                     }
                 }
             }
@@ -112,24 +115,107 @@ internal fun DesignGallery() {
     }
 }
 
+private data class ExampleValues(
+    val name: String = "",
+    val phone: String = "",
+    val password: String = "",
+    val code: String = "",
+    val category: String = "General",
+    val date: QistDate? = null,
+    val consent: Boolean = false,
+)
+
+private val nameField = QistField("name", ExampleValues::name) { m, v -> m.copy(name = v) }
+private val phoneField = QistField("phone", ExampleValues::phone) { m, v -> m.copy(phone = v) }
+private val passwordField = QistField("password", ExampleValues::password) { m, v -> m.copy(password = v) }
+private val codeField = QistField("code", ExampleValues::code) { m, v -> m.copy(code = v) }
+private val categoryField = QistField("category", ExampleValues::category) { m, v -> m.copy(category = v) }
+private val dateField = QistField("date", ExampleValues::date) { m, v -> m.copy(date = v) }
+private val consentField = QistField("consent", ExampleValues::consent) { m, v -> m.copy(consent = v) }
+
 @Composable
-private fun FieldExamples() {
-    var name by rememberSaveable { mutableStateOf("") }
-    var phone by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
+private fun FieldExamples(onSubmitted: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    // Example only: no credentials are persisted, transmitted or logged.
+    val form = remember(scope) {
+        QistForm(ExampleValues(), scope,
+            fieldKeys = setOf("name", "phone", "password", "code", "category", "date", "consent"),
+            validate = { values ->
+                buildMap {
+                    if (values.name.isBlank()) put("name", "Enter a name.")
+                    if (!values.phone.matches(Regex("3[0-9]{9}"))) put("phone", "Enter a valid phone number.")
+                    if (values.password.length < 8) put("password", "Use at least eight characters.")
+                    if (!values.code.matches(Regex("[0-9]{6}"))) put("code", "Enter six digits.")
+                    if (values.date == null) put("date", "Choose a date.")
+                    if (!values.consent) put("consent", "Confirm to continue.")
+                }
+            },
+            submit = { values: ExampleValues ->
+                delay(600)
+                if (values.name.equals("taken", ignoreCase = true)) throw QistRequestException(
+                    QistError("Check the highlighted field.", mapOf("name" to "This example name is unavailable."))
+                )
+            },
+        )
+    }
     Panel {
         Text("Form controls", style = MaterialTheme.typography.titleLarge)
+        Caption("Local demonstration. Use sample values only. Enter ‘taken’ to simulate a server field error.")
         Spacer(Modifier.height(16.dp))
-        QistTextField("Name", name, { name = it }, placeholder = "Enter name")
-        Spacer(Modifier.height(16.dp))
-        PhoneField(phone, error = false) { phone = normalizePhone(it) }
-        Spacer(Modifier.height(16.dp))
-        PasswordField(password) { password = it }
-        Spacer(Modifier.height(16.dp))
-        Text("Verification code", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        CodeField(code, onChange = { code = it })
+        QistFormContent(form) {
+            TextInput(nameField, "Name", "Enter name")
+            PhoneInput(phoneField)
+            PasswordInput(passwordField)
+            Text("Verification code", style = MaterialTheme.typography.titleMedium)
+            CodeInput(codeField)
+            Select(categoryField, "Category", listOf("General", "Other")) { it }
+            DateInput(dateField, "Date")
+            CheckboxInput(consentField, "I confirm the example values.")
+            Submit("Submit example") { onSubmitted() }
+            Reset()
+        }
+    }
+}
+
+private enum class DemoQuery { Content, Empty, Error }
+
+@Composable
+private fun QueryExamples() {
+    val scope = rememberCoroutineScope()
+    val store = remember(scope) {
+        QistQueryStore<DemoQuery, List<String>>(scope, fetch = { mode ->
+            delay(500)
+            when (mode) {
+                DemoQuery.Content -> listOf("Example item")
+                DemoQuery.Empty -> emptyList()
+                DemoQuery.Error -> throw QistRequestException(QistError("Example read failed."))
+            }
+        })
+    }
+    DisposableEffect(store) { onDispose { store.clear() } }
+    var mode by remember { mutableStateOf(DemoQuery.Content) }
+    val query = remember(store, mode) { store.query(mode) }
+    val mutation = remember(scope, store) {
+        QistMutation<Unit, List<String>>(scope) {
+            delay(500)
+            listOf("Updated example item")
+        }
+    }
+    Panel {
+        Text("Query and mutation states", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(12.dp))
+        QistSelect("Example result", mode, DemoQuery.entries, { it.name }, { mode = it })
+        Spacer(Modifier.height(12.dp))
+        QistQueryContent(query, isEmpty = { it.isEmpty() }) { rows ->
+            rows.forEach { Text(it) }
+        }
+        Spacer(Modifier.height(12.dp))
+        SecondaryAction("Refresh", query::refresh)
+        Spacer(Modifier.height(12.dp))
+        QistMutationButton("Update cached content", mutation, { Unit }) { result ->
+            store.update(DemoQuery.Content, result)
+            mode = DemoQuery.Content
+        }
     }
 }
 
