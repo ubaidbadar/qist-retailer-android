@@ -119,6 +119,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Copy signed bundle to repo for Play upload
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p aab
+          cp app/build/outputs/bundle/release/app-release.aab aab/app-release.aab
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add aab/app-release.aab
+          if git diff --cached --quiet; then
+            echo "aab/app-release.aab already up to date"
+            exit 0
+          fi
+          git commit -m "Add signed AAB for Play upload [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
       - name: Record published version code
         if: success()
         continue-on-error: true
