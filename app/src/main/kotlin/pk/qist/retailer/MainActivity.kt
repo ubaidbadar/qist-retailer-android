@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import pk.qist.retailer.ui.DesignGallery
+import pk.qist.retailer.ui.retailer.RetailerApp
 import pk.qist.retailer.ui.theme.QistTheme
 
 class MainActivity : ComponentActivity() {
@@ -14,6 +14,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
-        setContent { QistTheme { DesignGallery() } }
+        setContent { QistTheme { RetailerApp() } }
     }
 }
