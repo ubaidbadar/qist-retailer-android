@@ -23,7 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_B64_1: ${{ secrets.ANDROID_KEYSTORE_B64_1 }}
+      KEYSTORE_B64_2: ${{ secrets.ANDROID_KEYSTORE_B64_2 }}
+      KEYSTORE_B64_3: ${{ secrets.ANDROID_KEYSTORE_B64_3 }}
+      KEYSTORE_B64_4: ${{ secrets.ANDROID_KEYSTORE_B64_4 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -41,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for key in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          for key in KEYSTORE_B64_1 KEYSTORE_B64_2 KEYSTORE_B64_3 KEYSTORE_B64_4 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [[ -z "${!key}" ]]; then
               echo "::error::Missing $key. See docs/PLAY_STORE_RELEASE.md for GitHub secret names."
               exit 1
@@ -71,16 +74,24 @@ jobs:
           echo "version_code=$VERSION_CODE (file=$FILE_CODE)"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
-      - name: Check keystore secret length
+      - name: Check keystore secret lengths
         shell: bash
-        run: printf '%s' "$KEYSTORE_BASE64" | wc -c
+        run: |
+          set -euo pipefail
+          total=0
+          for key in KEYSTORE_B64_1 KEYSTORE_B64_2 KEYSTORE_B64_3 KEYSTORE_B64_4; do
+            len=$(printf '%s' "${!key}" | wc -c)
+            echo "$key length: $len"
+            total=$((total + len))
+          done
+          echo "total length: $total"
 
       - name: Restore upload key
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d -i > "$RUNNER_TEMP/qist-retailer-upload.jks"
+          printf '%s%s%s%s' "$KEYSTORE_B64_1" "$KEYSTORE_B64_2" "$KEYSTORE_B64_3" "$KEYSTORE_B64_4" | tr -d '[:space:]' | base64 -d -i > "$RUNNER_TEMP/qist-retailer-upload.jks"
 
       - name: Build signed Android App Bundle
         env:
