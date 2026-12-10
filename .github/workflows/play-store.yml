@@ -106,7 +106,7 @@ jobs:
             -Pqist.signing.storeFile="$RUNNER_TEMP/qist-retailer-upload.jks" \
             -Pqist.signing.storePassword="$KEYSTORE_PASSWORD" \
             -Pqist.signing.keyAlias="$KEY_ALIAS" \
-            -Pqist.signing.keyPassword="$KEY_PASSWORD" \
+            -Pqist.signing.keyPassword="$KEYSTORE_PASSWORD" \
             --no-daemon
           test -s app/build/outputs/bundle/release/app-release.aab
           jarsigner -verify app/build/outputs/bundle/release/app-release.aab
