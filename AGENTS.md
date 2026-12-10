@@ -1,0 +1,3 @@
+# Qist Retailer Android instructions
+
+Before changes read `.agent/skills/kotlin-android-excellence/SKILL.md`. Preserve the customer-derived Qist palette, typography, spacing, shapes, responsive layouts and shared components. Reuse existing components; keep local presentation state local and business/data state outside the design system. Do not introduce customer API endpoints, auth flows, Firebase, device-owner features or customer business logic when implementing the retailer UI. Use the existing toolchain and report actual build, lint and test results. Do not claim device verification without performing it.
