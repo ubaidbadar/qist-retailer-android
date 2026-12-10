@@ -50,5 +50,8 @@ internal fun <T : Any> QistQueryContent(
 internal fun <I, O> QistMutationButton(label: String, mutation: QistMutation<I, O>, input: () -> I,
     onSuccess: (O) -> Unit = {}) {
     val state by mutation.state.collectAsStateWithLifecycle()
-    Pill(label, { mutation.execute(input(), onSuccess = onSuccess) }, busy = state == MutationState.Running)
+    Column(verticalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {
+        Pill(label, { mutation.execute(input(), onSuccess = onSuccess) }, busy = state == MutationState.Running)
+        (state as? MutationState.Failed)?.let { QistMessage(it.error.message) }
+    }
 }

@@ -28,6 +28,7 @@ internal class QistForm<M, R>(
     submit: suspend (M) -> R,
 ) {
     private var initialValues = initial
+    private var serverErrors = emptyMap<String, String>()
     private val mutable = MutableStateFlow(FormState(initial))
     val state = mutable.asStateFlow()
     private val mutation = QistMutation(scope, mapError, submit)
@@ -40,7 +41,8 @@ internal class QistForm<M, R>(
         val old = mutable.value
         val next = field.write(old.values, value)
         val touched = old.touched + field.key
-        val errors = validate(next).filterKeys { it in touched }
+        serverErrors = serverErrors - field.key
+        val errors = validate(next).filterKeys { it in touched } + serverErrors
         mutable.value = FormState(next, errors, dirty = next != initialValues, touched = touched)
         mutation.reset()
     }
@@ -55,11 +57,13 @@ internal class QistForm<M, R>(
                 touched = fieldKeys)
             return
         }
+        serverErrors = emptyMap()
         mutable.value = snapshot.copy(errors = emptyMap(), formError = null)
         mutation.execute(snapshot.values, onSuccess = onSuccess, onFailure = { error ->
+            serverErrors = error.fields.filterKeys { it in fieldKeys }
             val unmatched = error.fields.filterKeys { it !in fieldKeys }.values
             mutable.value = mutable.value.copy(
-                errors = error.fields.filterKeys { it in fieldKeys },
+                errors = serverErrors,
                 formError = (listOf(error.message) + unmatched).filter { it.isNotBlank() }.distinct().joinToString("\n").ifBlank { null },
                 touched = fieldKeys,
             )
@@ -70,6 +74,7 @@ internal class QistForm<M, R>(
     fun reset(initial: M = initialValues) {
         if (busy) return
         initialValues = initial
+        serverErrors = emptyMap()
         mutable.value = FormState(initial)
         mutation.reset()
     }

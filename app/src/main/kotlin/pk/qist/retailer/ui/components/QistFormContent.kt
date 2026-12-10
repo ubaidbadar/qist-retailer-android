@@ -8,6 +8,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Calendar
 import pk.qist.retailer.core.*
@@ -89,13 +92,14 @@ internal fun <M, R> QistFormContent(form: QistForm<M, R>, content: @Composable Q
 @Composable
 private fun FieldError(error: String?) {
     if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(top = 4.dp).then(Modifier))
+        modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 @Composable
 internal fun <V> QistSelect(label: String, value: V, options: List<V>, display: (V) -> String,
     onChange: (V) -> Unit, enabled: Boolean = true) {
     var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled) { if (!enabled) expanded = false }
     Column {
         Text(label, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -131,6 +135,7 @@ internal data class QistDate(val year: Int, val month: Int, val day: Int) {
 internal fun QistDateField(label: String, value: QistDate?, onChange: (QistDate) -> Unit, enabled: Boolean = true) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled) { if (!enabled) open = false }
     val latestChange by rememberUpdatedState(onChange)
     Column {
         Text(label, style = MaterialTheme.typography.titleMedium)

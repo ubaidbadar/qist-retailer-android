@@ -30,10 +30,9 @@ internal class QistMutation<I, O>(
                 mutable.value = MutationState.Idle
                 throw cancelled
             } catch (failure: Exception) {
-                val error = try { mapError(failure) } finally {
-                    // Even a faulty error adapter must not strand the action in Running.
-                    mutable.value = MutationState.Idle
-                }
+                val error = try { mapError(failure) }
+                catch (cancelled: CancellationException) { mutable.value = MutationState.Idle; throw cancelled }
+                catch (_: Exception) { requestError(failure) }
                 mutable.value = MutationState.Failed(error)
                 onFailure(error)
                 return@launch

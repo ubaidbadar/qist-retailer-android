@@ -155,6 +155,7 @@ private fun FieldExamples(onSubmitted: () -> Unit) {
                 if (values.name.equals("taken", ignoreCase = true)) throw QistRequestException(
                     QistError("Check the highlighted field.", mapOf("name" to "This example name is unavailable."))
                 )
+                Unit
             },
         )
     }

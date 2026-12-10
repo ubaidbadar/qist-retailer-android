@@ -22,6 +22,7 @@ internal fun QistTextField(
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
+    val supporting: (@Composable () -> Unit)? = if (error != null) { { Text(error) } } else null
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -29,7 +30,7 @@ internal fun QistTextField(
             value = value, onValueChange = onValueChange, enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = label },
             placeholder = { Text(placeholder) }, singleLine = true,
-            isError = error != null, supportingText = error?.let { message -> { Text(message) } },
+            isError = error != null, supportingText = supporting,
             keyboardOptions = keyboardOptions, shape = QistShapes.Input,
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedContainerColor = Color.White,

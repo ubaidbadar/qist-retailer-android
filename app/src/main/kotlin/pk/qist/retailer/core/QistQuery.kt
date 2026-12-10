@@ -77,7 +77,7 @@ internal class QistQuery<T : Any>(
         val request = ++version
         running = true
         mutable.value = saved?.let { QueryState.Done(it, refreshing = true) } ?: QueryState.Loading
-        val next = scope.launch(start = CoroutineStart.LAZY) {
+        val next = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val data = fetch()
                 ensureActive()
@@ -91,7 +91,7 @@ internal class QistQuery<T : Any>(
                 throw cancelled
             } catch (failure: Exception) {
                 if (version == request) {
-                    val error = mapError(failure)
+                    val error = try { mapError(failure) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { requestError(failure) }
                     mutable.value = saved?.let { QueryState.Done(it, refreshError = error) } ?: QueryState.Failed(error)
                 }
             } finally {
@@ -106,8 +106,7 @@ internal class QistQuery<T : Any>(
                 }
             }
         }
-        job = next
-        next.start()
+        if (version == request && running) job = next
     }
 
     fun retry() = refresh()
