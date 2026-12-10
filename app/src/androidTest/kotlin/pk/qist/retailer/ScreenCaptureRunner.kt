@@ -36,6 +36,10 @@ class ScreenCaptureRunner : Instrumentation() {
                 waitForIdleSync()
                 // Allow the IME/insets and modal entrance animations to settle before taking the frame.
                 SystemClock.sleep(650)
+                val activePackage = uiAutomation.rootInActiveWindow?.packageName?.toString()
+                check(activePackage == targetContext.packageName) {
+                    "Expected Qist for ${screen.name}, found $activePackage"
+                }
                 val bitmap = checkNotNull(uiAutomation.takeScreenshot()) { screen.name }
                 try {
                     File(directory, "${screen.name}.png").outputStream().use {

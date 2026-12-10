@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure show_first_crash_dialog_dev_option 0
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 adb shell wm size 1080x2340
 adb shell wm density 440
 adb install -r app/build/outputs/apk/debug/app-debug.apk

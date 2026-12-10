@@ -141,7 +141,13 @@ internal fun ReferencePart(part: Part, view: ScreenPresenter, modifier: Modifier
                     verticalAlignment = align, horizontalArrangement = arrangement) {
                     part.children.forEach { child ->
                         val flex = child.style.weight
-                        ReferencePart(child, view, if (flex > 0) Modifier.weight(flex) else Modifier)
+                        val cell = when {
+                            flex > 0 -> Modifier.weight(flex)
+                            child.kind == Kind.Column && child.style.width == 0f && !child.style.fill ->
+                                Modifier.width(IntrinsicSize.Max)
+                            else -> Modifier
+                        }
+                        ReferencePart(child, view, cell)
                     }
                 }
             }
