@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.launch
 import pk.qist.retailer.R
 import pk.qist.retailer.ui.DesignGallery
@@ -22,15 +21,33 @@ import pk.qist.retailer.ui.theme.*
 
 private val tabs = listOf(
     QistNavigationItem(Route.Main, "Home", R.drawable.tab_home),
-    QistNavigationItem(Route.Customers, "Customers", R.drawable.tab_profile),
-    QistNavigationItem(Route.QuickActions, "New", R.drawable.retailer_add),
+    QistNavigationItem(Route.Customers, "Customers", R.drawable.retail_customers),
+    QistNavigationItem(Route.QuickActions, "New", R.drawable.retailer_add, prominent = true),
     QistNavigationItem(Route.LocksOverdue, "Locks", R.drawable.detail_lock),
-    QistNavigationItem(Route.More, "More", R.drawable.tab_plan),
+    QistNavigationItem(Route.More, "More", R.drawable.retail_grid),
 )
 
+private fun initialHistory(route: Route): ArrayList<String> {
+    val parent = when (route) {
+        Route.QuickActions, Route.BranchSwitcher -> Route.Main
+        Route.VoidPayment -> Route.Receipt
+        Route.LockConfirm, Route.UnlockConfirm, Route.PauseLock -> Route.LocksOverdue
+        Route.RejectLock -> Route.LocksApprove
+        Route.ContractMenu -> Route.Contract
+        Route.CancelContract -> Route.SaleTerms
+        Route.FactoryReset -> Route.ContractPhone
+        Route.GuarantorAdd -> Route.Customers
+        Route.DeleteCustomer -> Route.Customer
+        Route.TransferPhone, Route.DeletePhone -> Route.Inventory
+        Route.Logout -> Route.More
+        else -> null
+    }
+    return if (parent == null) arrayListOf(route.name) else arrayListOf(parent.name, route.name)
+}
+
 @Composable
-internal fun RetailerApp() {
-    var history by rememberSaveable { mutableStateOf(arrayListOf(Route.Main.name)) }
+internal fun RetailerApp(initialRoute: Route = Route.Main) {
+    var history by rememberSaveable { mutableStateOf(initialHistory(initialRoute)) }
     var index by rememberSaveable { mutableStateOf(false) }
     var gallery by rememberSaveable { mutableStateOf(false) }
     val sample = remember { RetailerSample() }
@@ -69,7 +86,7 @@ internal fun RetailerApp() {
             gallery -> DesignGallery()
             index -> ScreenIndex(back, open) { gallery = true }
             else -> {
-                Scaffold(containerColor = Canvas, snackbarHost = { QistSnackbarHost(snackbar) },
+                Scaffold(containerColor = androidx.compose.ui.graphics.Color(0xffF2F4F9), snackbarHost = { QistSnackbarHost(snackbar) },
                     bottomBar = {
                         if (page.tabs) QistNavigationBar(tabs, when (page.route) {
                             Route.HomeStaff, Route.HomeNew, Route.Loading -> Route.Main
@@ -88,38 +105,21 @@ internal fun RetailerApp() {
                 ) { insets ->
                     key(page.route) {
                         val view = rememberScreenPresenter(page, sample, open, unavailable)
-                        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()
-                            .padding(horizontal = QistSpacing.Screen)) {
-                            val home = page.route in setOf(Route.Main, Route.HomeStaff, Route.HomeNew)
-                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {
-                                if (history.size > 1 && !page.tabs && page.route != Route.SignIn) QistBackButton(back)
-                                Column(Modifier.weight(1f)) {
-                                    Text(view.display(page.title), style = MaterialTheme.typography.headlineMedium)
-                                    if (home) {
-                                        val branch = page.tools.filterIsInstance<Action>().firstOrNull { it.target == Route.BranchSwitcher }
-                                        if (branch != null) TextButton(onClick = { view.act(branch) }) { Text(view.display(branch.label)) }
+                        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()) {
+                            Blocks(page.tools, view)
+                            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                                val bodyHeight = maxHeight
+                                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                                    .heightIn(min = bodyHeight)) {
+                                    page.body.forEach { item ->
+                                        if (item is Part && item.style.main == Align.Center)
+                                            ReferencePart(item, view, Modifier.fillMaxWidth().heightIn(min = bodyHeight))
+                                        else Blocks(listOf(item), view)
                                     }
-                                    if (page.subtitle.isNotBlank()) Caption(view.display(page.subtitle))
-                                }
-                                if (home) {
-                                    IconButton(onClick = { open(Route.Search) }) {
-                                        Icon(painterResource(R.drawable.retailer_search), "Search")
-                                    }
-                                    IconButton(onClick = { open(Route.Account) }) {
-                                        Icon(painterResource(R.drawable.tab_profile), "My account")
-                                    }
+                                    if (page.route == Route.More) SecondaryAction("Browse screen previews", { index = true })
                                 }
                             }
-                            if (!home && page.tools.isNotEmpty()) ActionRow(page.tools, view)
-                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = QistSpacing.Item),
-                                verticalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {
-                                Blocks(page.body, view)
-                                if (page.route == Route.More) SecondaryAction("Browse screen previews", { index = true })
-                            }
-                            if (page.footer.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)) { Blocks(page.footer, view) }
+                            Blocks(page.footer, view)
                         }
                     }
                 }
@@ -128,7 +128,6 @@ internal fun RetailerApp() {
                     if (current.presentation == Presentation.Sheet) QistBottomSheet(back) {
                         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(QistSpacing.Screen),
                             verticalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {
-                            Text(current.title, style = MaterialTheme.typography.headlineMedium)
                             Blocks(current.body, view)
                         }
                     } else {

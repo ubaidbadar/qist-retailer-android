@@ -26,6 +26,7 @@ import pk.qist.retailer.ui.theme.*
 internal fun Blocks(items: List<Block>, view: ScreenPresenter) {
     items.forEach { block ->
         when (block) {
+            is Part -> ReferencePart(block, view, Modifier.fillMaxWidth())
             is Stack -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Blocks(block.children, view) }
             is CardGroup -> {
                 val state by view.form.state.collectAsStateWithLifecycle()

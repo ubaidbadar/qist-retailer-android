@@ -139,6 +139,7 @@ internal enum class Illustration : Block { Brand, SampleQr, Keypad, Scanner, Loa
 
 internal fun List<Block>.leaves(): List<Block> = flatMap {
     when (it) {
+        is Part -> listOfNotNull(it.control, it.options) + it.children.leaves()
         is Group -> it.children.leaves()
         is Empty -> it.actions.leaves()
         else -> listOf(it)
