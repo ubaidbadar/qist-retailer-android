@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -36,16 +37,7 @@ class ScreenCaptureRunner : Instrumentation() {
                 waitForIdleSync()
                 // Allow the IME/insets and modal entrance animations to settle before taking the frame.
                 SystemClock.sleep(if (screen.ordinal < 4) 2500 else 1000)
-                // Accessibility can briefly have no active root after a new window opens.
-                var activePackage = uiAutomation.rootInActiveWindow?.packageName?.toString()
-                val deadline = SystemClock.uptimeMillis() + 5000
-                while (activePackage == null && SystemClock.uptimeMillis() < deadline) {
-                    SystemClock.sleep(200)
-                    activePackage = uiAutomation.rootInActiveWindow?.packageName?.toString()
-                }
-                check(activePackage == targetContext.packageName || (activePackage == null && activity.hasWindowFocus())) {
-                    "Expected Qist for ${screen.name}, found $activePackage"
-                }
+                awaitAppWindow(activity, screen)
                 val bitmap = checkNotNull(uiAutomation.takeScreenshot()) { screen.name }
                 try {
                     File(directory, "${screen.name}.png").outputStream().use {
@@ -62,4 +54,30 @@ class ScreenCaptureRunner : Instrumentation() {
             finish(Activity.RESULT_CANCELED, result)
         }
     }
+    private fun awaitAppWindow(activity: Activity, screen: Route) {
+        val deadline = SystemClock.uptimeMillis() + 30_000
+        var labels = emptyList<String>()
+        do {
+            val root = uiAutomation.rootInActiveWindow
+            val foreground = root?.packageName?.toString()
+            if (foreground == targetContext.packageName || (root == null && activity.hasWindowFocus())) return
+            if (root != null) {
+                val nodes = mutableListOf(root)
+                var i = 0
+                while (i < nodes.size) {
+                    val node = nodes[i++]
+                    for (j in 0 until node.childCount) node.getChild(j)?.let(nodes::add)
+                }
+                labels = nodes.mapNotNull { it.text?.toString() }
+                if (foreground == "android" || foreground == "com.android.systemui") {
+                    val button = nodes.firstOrNull { it.viewIdResourceName == "android:id/aerr_close" }
+                        ?: nodes.firstOrNull { it.isClickable && it.text?.toString() in setOf("Close app", "Got it", "OK", "Wait") }
+                    button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                }
+            }
+            SystemClock.sleep(400)
+        } while (SystemClock.uptimeMillis() < deadline)
+        error("Could not capture ${screen.name}. Foreground window text: $labels")
+    }
+
 }
