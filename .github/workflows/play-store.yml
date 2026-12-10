@@ -26,7 +26,8 @@ jobs:
       KEYSTORE_B64_1: ${{ secrets.ANDROID_KEYSTORE_B64_1 }}
       KEYSTORE_B64_2: ${{ secrets.ANDROID_KEYSTORE_B64_2 }}
       KEYSTORE_B64_3: ${{ secrets.ANDROID_KEYSTORE_B64_3 }}
-      KEYSTORE_B64_4: ${{ secrets.ANDROID_KEYSTORE_B64_4 }}
+      KEYSTORE_B64_4A: ${{ secrets.ANDROID_KEYSTORE_B64_4A }}
+      KEYSTORE_B64_4B: ${{ secrets.ANDROID_KEYSTORE_B64_4B }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -44,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for key in KEYSTORE_B64_1 KEYSTORE_B64_2 KEYSTORE_B64_3 KEYSTORE_B64_4 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          for key in KEYSTORE_B64_1 KEYSTORE_B64_2 KEYSTORE_B64_3 KEYSTORE_B64_4A KEYSTORE_B64_4B KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [[ -z "${!key}" ]]; then
               echo "::error::Missing $key. See docs/PLAY_STORE_RELEASE.md for GitHub secret names."
               exit 1
@@ -79,7 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           total=0
-          for key in KEYSTORE_B64_1 KEYSTORE_B64_2 KEYSTORE_B64_3 KEYSTORE_B64_4; do
+          for key in KEYSTORE_B64_1 KEYSTORE_B64_2 KEYSTORE_B64_3 KEYSTORE_B64_4A KEYSTORE_B64_4B; do
             len=$(printf '%s' "${!key}" | wc -c)
             echo "$key length: $len"
             total=$((total + len))
@@ -91,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          printf '%s%s%s%s' "$KEYSTORE_B64_1" "$KEYSTORE_B64_2" "$KEYSTORE_B64_3" "$KEYSTORE_B64_4" | tr -d '[:space:]' | base64 -d -i > "$RUNNER_TEMP/qist-retailer-upload.jks"
+          printf '%s%s%s%s%s' "$KEYSTORE_B64_1" "$KEYSTORE_B64_2" "$KEYSTORE_B64_3" "$KEYSTORE_B64_4A" "$KEYSTORE_B64_4B" | tr -d '[:space:]' | base64 -d -i > "$RUNNER_TEMP/qist-retailer-upload.jks"
 
       - name: Build signed Android App Bundle
         env:
