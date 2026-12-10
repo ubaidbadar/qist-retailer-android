@@ -118,29 +118,21 @@ internal data class Screen(
 )
 
 internal sealed interface Block
-internal sealed class Group(vararg elements: Block) : Block {
-    val children = elements.toList()
+internal class ActionStrip(vararg actions: Action) : Block {
+    val children = actions.toList()
 }
-internal class Stack(vararg children: Block) : Group(*children)
-internal class CardGroup(vararg children: Block) : Group(*children)
-internal class ActionStrip(vararg children: Block) : Group(*children)
-internal class MetricRow(vararg children: Block) : Group(*children)
 internal data class Copy(val text: String) : Block
-internal data class Heading(val text: String) : Block
-internal data class PairLine(val label: String, val value: String) : Block
 internal data class Entry(val title: String, val detail: String, val target: Route?) : Block
 internal data class Action(val label: String, val target: Route?, val primary: Boolean = false, val disabled: Boolean = false) : Block
 internal data class Toggle(val label: String, val checked: Boolean) : Block
 internal data class Choices(val labels: List<String>, val selected: Int, val targets: List<Route?>) : Block
 internal data class Field(val label: String, val initial: String, val hint: String, val password: Boolean = false) : Block
-internal data class Empty(val title: String, val detail: String, val actions: List<Block>) : Block
-internal data class CollectionsHero(val title: String, val count: String, val amount: String, val breakdown: String) : Block
-internal enum class Illustration : Block { Brand, SampleQr, Keypad, Scanner, Loading }
+internal enum class Illustration : Block { Keypad, Loading }
 
 internal fun List<Block>.leaves(): List<Block> = flatMap {
     when (it) {
-        is Group -> it.children.leaves()
-        is Empty -> it.actions.leaves()
+        is Part -> listOfNotNull(it.control, it.options) + it.children.leaves()
+        is ActionStrip -> it.children.leaves()
         else -> listOf(it)
     }
 }

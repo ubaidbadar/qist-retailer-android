@@ -38,7 +38,7 @@ internal fun rememberScreenPresenter(screen: Screen, sample: RetailerSample, ope
 internal class ScreenPresenter(val screen: Screen, val sample: RetailerSample, scope: CoroutineScope,
     private val open: (Route) -> Unit, private val notify: (String) -> Unit) {
     val route = screen.route
-    private val fields = screen.body.leaves().filterIsInstance<Field>()
+    private val fields = (screen.tools + screen.body + screen.footer).leaves().filterIsInstance<Field>()
     private val initial = fields.associate { it.label to it.initial }.toMutableMap().apply {
         putAll(sample.drafts[route].orEmpty())
         if (route == Route.CollectWallet) put("Amount received (Rs)", sample.amount)

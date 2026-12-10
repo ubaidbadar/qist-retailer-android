@@ -16,6 +16,7 @@ android {
     defaultConfig {
         applicationId = "pk.qist.retailer"
         minSdk = 24
+        testInstrumentationRunner = "pk.qist.retailer.ScreenCaptureRunner"
         targetSdk = 37
         // build-retailer.txt holds the last published code (0 = none published yet),
         // so local builds without an explicit versionCode must use at least 1.
