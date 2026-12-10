@@ -112,7 +112,7 @@ internal fun RetailerApp(initialRoute: Route = Route.Main) {
                                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                                     .heightIn(min = bodyHeight)) {
                                     page.body.forEach { item ->
-                                        if (item is Part && item.style.main == Align.Center)
+                                        if (item is Part && (item.style.main == Align.Center || page.route == Route.Splash))
                                             ReferencePart(item, view, Modifier.fillMaxWidth().heightIn(min = bodyHeight))
                                         else Blocks(listOf(item), view)
                                     }

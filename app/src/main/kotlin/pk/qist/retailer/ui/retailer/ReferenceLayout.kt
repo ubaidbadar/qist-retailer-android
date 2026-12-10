@@ -7,12 +7,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -79,7 +81,8 @@ internal fun ReferencePart(part: Part, view: ScreenPresenter, modifier: Modifier
     if (s.minHeight > 0) box = box.heightIn(min = s.minHeight.dp)
     if (s.radius > 0) box = box.clip(shape)
     if (background.alpha > 0f) box = box.background(background, shape)
-    if (s.border != 0L) box = box.border(s.stroke.dp, Color(s.border), shape)
+    if (control is Entry && control.target == null && view.selected(control)) box = box.border(2.dp, Blue, shape)
+    else if (s.border != 0L) box = box.border(s.stroke.dp, Color(s.border), shape)
     if (part.kind != Kind.Control && (control != null || group != null)) {
         box = box.clickable(enabled = (control as? Action)?.disabled != true, role = Role.Button) {
             when {
@@ -105,7 +108,8 @@ internal fun ReferencePart(part: Part, view: ScreenPresenter, modifier: Modifier
     )
     CompositionLocalProvider(LocalContentColor provides ink, LocalTextStyle provides type) {
         when (part.kind) {
-            Kind.Icon -> if (part.brand) Image(painterResource(part.image), null, box)
+            Kind.Icon -> if (part.brand) Image(painterResource(part.image), "Qist",
+                box.background(Brush.linearGradient(listOf(BrandGradientStart, Blue)), CircleShape))
                 else Icon(painterResource(part.image), null, box, tint = ink)
             Kind.Space -> Spacer(box)
             Kind.Text -> {

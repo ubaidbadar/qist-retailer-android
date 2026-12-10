@@ -20,7 +20,7 @@ private fun splashScreen() = Screen(
     "Splash",
     "Splash",
     listOf(
-        Part(Kind.Column, Style(background = 0xff0A1A3F), children = listOf(
+        Part(Kind.Column, Style(background = 0xff0A1A3F, main = Align.Center), children = listOf(
             Part(Kind.Column, Style(gap = 16f, weight = 1f, cross = Align.Center, main = Align.Center), children = listOf(
                 Part(Kind.Icon, Style(width = 108f, height = 108f), image = R.drawable.ic_launcher_foreground, brand = true),
                 Part(Kind.Text, Style(fontSize = 36f, lineHeight = 52f, ink = 0xffFFFFFF, boldness = 800), text = "Qist"),
