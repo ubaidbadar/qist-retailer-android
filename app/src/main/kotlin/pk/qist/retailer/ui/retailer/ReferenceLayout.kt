@@ -143,7 +143,8 @@ internal fun ReferencePart(part: Part, view: ScreenPresenter, modifier: Modifier
                         val flex = child.style.weight
                         val cell = when {
                             flex > 0 -> Modifier.weight(flex)
-                            child.kind == Kind.Column && child.style.width == 0f && !child.style.fill ->
+                            (child.kind == Kind.Column || (child.kind == Kind.Control && child.control is Action)) &&
+                                child.style.width == 0f && !child.style.fill ->
                                 Modifier.width(IntrinsicSize.Max)
                             else -> Modifier
                         }
