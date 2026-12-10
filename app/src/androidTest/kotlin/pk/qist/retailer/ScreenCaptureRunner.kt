@@ -35,9 +35,15 @@ class ScreenCaptureRunner : Instrumentation() {
                 runOnMainSync { route.value = screen }
                 waitForIdleSync()
                 // Allow the IME/insets and modal entrance animations to settle before taking the frame.
-                SystemClock.sleep(650)
-                val activePackage = uiAutomation.rootInActiveWindow?.packageName?.toString()
-                check(activePackage == targetContext.packageName) {
+                SystemClock.sleep(if (screen.ordinal < 4) 2500 else 1000)
+                // Accessibility can briefly have no active root after a new window opens.
+                var activePackage = uiAutomation.rootInActiveWindow?.packageName?.toString()
+                val deadline = SystemClock.uptimeMillis() + 5000
+                while (activePackage == null && SystemClock.uptimeMillis() < deadline) {
+                    SystemClock.sleep(200)
+                    activePackage = uiAutomation.rootInActiveWindow?.packageName?.toString()
+                }
+                check(activePackage == targetContext.packageName || (activePackage == null && activity.hasWindowFocus())) {
                     "Expected Qist for ${screen.name}, found $activePackage"
                 }
                 val bitmap = checkNotNull(uiAutomation.takeScreenshot()) { screen.name }
