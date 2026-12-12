@@ -1,6 +1,8 @@
 package pk.qist.retailer.ui.retailer
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -74,7 +76,7 @@ internal fun RoundButton(icon: Int, label: String, click: () -> Unit, background
 @Composable
 internal fun Action(
     label: String, click: () -> Unit, modifier: Modifier = Modifier,
-    secondary: Boolean = false, icon: Int? = null, accent: Boolean = false, enabled: Boolean = true, cyan: Boolean = false,
+    secondary: Boolean = false, icon: Int? = null, accent: Boolean = false, enabled: Boolean = true, cyan: Boolean = false, destructive: Boolean = false,
 ) {
     val tint = if (accent) Blue else Navy
     Button(
@@ -82,7 +84,7 @@ internal fun Action(
         modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = when { cyan -> Cyan; secondary -> Color.White; else -> Blue },
+            containerColor = when { destructive -> Destructive; cyan -> Cyan; secondary -> Color.White; else -> Blue },
             contentColor = if (secondary || cyan) tint else Color.White,
             disabledContainerColor = InputBorder, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
@@ -158,10 +160,48 @@ internal fun Field(
 }
 
 @Composable
-internal fun Info(icon: Int, message: String) {
-    Row(Modifier.fillMaxWidth().background(BlueBackground, QistShapes.Input).padding(12.dp),
+internal fun Info(icon: Int, message: String, warning: Boolean = false) {
+    val tint = if (warning) DueAmber else Blue
+    Row(Modifier.fillMaxWidth().background(if (warning) DueBackground else BlueBackground, QistShapes.Input).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = Blue)
-        Text(message, style = MaterialTheme.typography.bodyMedium)
+        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = tint)
+        Text(message, color = if (warning) tint else Navy, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+internal fun AmountField(label: String, value: String, error: String? = null, change: (String) -> Unit) {
+    Field(label, value, { change(it.digits().take(9)) }, "0", numeric = true, error = error,
+        trailing = { Text("Rs.", style = MaterialTheme.typography.labelLarge) })
+}
+
+@Composable
+internal fun CheckLine(text: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = change),
+        horizontalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {
+        Checkbox(checked, onCheckedChange = null)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DateField(label: String, value: Long?, display: String = value?.let { dueDate(it) }.orEmpty(),
+    error: String? = null, change: (Long) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    Box {
+        Field(label, display, {}, "Select date", readOnly = true,
+            leading = R.drawable.tab_plan, trailing = { Icon(painterResource(R.drawable.chevron_down), null) },
+            error = error)
+        Box(Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = label) { picking = true })
+    }
+    if (picking) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = value)
+        DatePickerDialog(onDismissRequest = { picking = false }, confirmButton = {
+            TextButton(enabled = state.selectedDateMillis != null, onClick = {
+                state.selectedDateMillis?.let(change)
+                picking = false
+            }) { Text("Done") }
+        }, dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } }) { DatePicker(state) }
     }
 }

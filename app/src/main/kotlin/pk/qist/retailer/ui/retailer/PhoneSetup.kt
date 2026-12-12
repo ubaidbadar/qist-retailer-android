@@ -84,14 +84,14 @@ internal fun SetupPreview(d: SaleDraft, back: () -> Unit, exit: () -> Unit, prev
                 Action("Contact support", { preview("Contact support") }, secondary = true, icon = R.drawable.payment_chat)
             }) {
                 Header("Set up phone", back)
-                SetupMessage("Setup did not finish", "The phone lost its connection or was not factory reset. Do not hand it over yet.",
+                ResultMessage("Setup did not finish", "The phone lost its connection or was not factory reset. Do not hand it over yet.",
                     R.drawable.notice_overdue, Destructive, DestructiveBackground) { Caption("Error code DEMO-01") }
             }
             SaleStage.Complete -> FormLayout(footer = {
                 Action("Share app link on WhatsApp", { preview("Share app link on WhatsApp") }, icon = R.drawable.payment_chat)
                 Action("Done", exit, secondary = true)
             }) {
-                SetupMessage("Phone is protected", "Preview only. The sale and phone protection are simulated.",
+                ResultMessage("Phone is protected", "Preview only. The sale and phone protection are simulated.",
                     R.drawable.detail_check, PaidGreen, PaidBackground) {
                     DetailPanel(listOf("Customer" to checkNotNull(d.selected).name, "First due" to dueDate(d.due)))
                 }
@@ -102,7 +102,7 @@ internal fun SetupPreview(d: SaleDraft, back: () -> Unit, exit: () -> Unit, prev
 }
 
 @Composable
-private fun ColumnScope.SetupMessage(title: String, body: String, icon: Int, tint: Color, fill: Color, details: @Composable () -> Unit) {
+internal fun ColumnScope.ResultMessage(title: String, body: String, icon: Int, tint: Color, fill: Color, details: @Composable () -> Unit) {
     Spacer(Modifier.weight(1f))
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(QistSpacing.Section)) {
@@ -125,7 +125,7 @@ private fun Progress(back: () -> Unit, exit: () -> Unit, move: (SaleStage) -> Un
     }
     FormLayout(footer = { Action("Run in background", exit, secondary = true) }) {
         Header("Setting up", back)
-        SetupMessage("Setting up the phone", "Keep it connected to the internet. This can take a few minutes.",
+        ResultMessage("Setting up the phone", "Keep it connected to the internet. This can take a few minutes.",
             R.drawable.phone_outline, Blue, BlueBackground) {
             Panel {
                 Column(verticalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {

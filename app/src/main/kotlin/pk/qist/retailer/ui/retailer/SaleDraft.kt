@@ -58,9 +58,6 @@ internal fun schedule(price: String, paid: String, months: Int): Schedule? {
 internal fun dueDate(first: Long?, offset: Int = 0): String {
     if (first == null) return "Select date"
     val utc = TimeZone.getTimeZone("UTC")
-    val date = GregorianCalendar(utc).apply {
-        timeInMillis = first
-        add(Calendar.MONTH, offset)
-    }
+    val date = calendarDate(first, offset)
     return SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).apply { timeZone = utc }.format(date.time)
 }

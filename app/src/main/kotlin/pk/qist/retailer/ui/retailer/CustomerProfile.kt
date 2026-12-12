@@ -21,13 +21,13 @@ import pk.qist.retailer.ui.theme.Canvas
 import pk.qist.retailer.ui.theme.Divider
 
 @Composable
-internal fun CustomerFlow(book: CustomerBook, startSale: () -> Unit, preview: (String) -> Unit) {
+internal fun CustomerFlow(book: CustomerBook, displayRows: List<Record>, plans: List<Plan>, open: (Record) -> Unit, startSale: () -> Unit, preview: (String) -> Unit) {
     val mode = book.editor
     val row = book.selected
     when {
         mode != null -> CustomerEditor(book, mode)
-        row != null -> Profile(row, book, startSale, preview)
-        else -> Search(book)
+        row != null -> Profile(row, book, plans.filter { it.row.number == row.number }, open, startSale, preview)
+        else -> Search(book, displayRows)
     }
 }
 
@@ -46,9 +46,9 @@ internal fun CustomerSearchField(query: String, launch: (() -> Unit)? = null, au
 }
 
 @Composable
-private fun Search(book: CustomerBook) {
+private fun Search(book: CustomerBook, displayRows: List<Record>) {
     val query = book.search.orEmpty()
-    val results = book.rows.matching(query)
+    val results = displayRows.matching(query)
     PageColumn {
         Header("Search", book::back)
         CustomerSearchField(query) { book.search = it }
@@ -73,12 +73,12 @@ private val shortcuts = listOf("Call" to R.drawable.payment_call, "WhatsApp" to 
     "Password" to R.drawable.key, "Edit" to R.drawable.edit)
 
 @Composable
-private fun Profile(row: Record, book: CustomerBook, startSale: () -> Unit, preview: (String) -> Unit) {
+private fun Profile(row: Record, book: CustomerBook, plans: List<Plan>, open: (Record) -> Unit, startSale: () -> Unit, preview: (String) -> Unit) {
     var reset by remember { mutableStateOf(false) }
     val customer = row.customer
     FormPage("New sale for this customer", startSale, icon = R.drawable.retailer_add) {
         Header("Customer", book::back)
-        Panel(padding = PaddingValues(horizontal = 14.dp)) { RecordRow(row, row.phone) }
+        Panel(padding = PaddingValues(horizontal = 14.dp)) { RecordRow(row, row.phone, plans.firstOrNull()?.status ?: row.status) }
         val columns = if (LocalRetailerLayout.current.stackDetails) 2 else 4
         shortcuts.chunked(columns).forEach { group ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,15 +101,11 @@ private fun Profile(row: Record, book: CustomerBook, startSale: () -> Unit, prev
         }
         Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             Text("Plans", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
-            if (row.model.isBlank()) Caption("No plans yet")
-            else {
-                val plans = if (row.status == Status.Completed) listOf(row)
-                    else listOf(row, row.copy(model = "Samsung A14", status = Status.Completed))
-                plans.forEach { plan ->
-                    HorizontalDivider(color = Divider)
-                    val date = if (plan.status == Status.Completed) "Fully paid 4 Nov" else "Next due 15 Dec"
-                    RecordRow(plan, date, phone = true) { preview(it.model) }
-                }
+            if (plans.isEmpty()) Caption("No plans yet")
+            plans.forEach { plan ->
+                HorizontalDivider(color = Divider)
+                val date = plan.next?.let { "Next due " + dueDate(it.due) } ?: "Fully paid"
+                RecordRow(plan.row, date, plan.status, phone = true, open = open)
             }
         }
         DetailPanel(listOf("CNIC" to row.cnic, "Address" to customer.address, "Guarantor" to customer.guarantor.name))
@@ -135,19 +131,27 @@ private fun CustomerPassword(phone: String, close: () -> Unit, preview: (String)
             preview(action)
         }
     }
+    RetailerSheet("Reset app password", close) {
+        Caption("Set a new password for $phone. Share it with the customer in person.")
+        Field("New password", password.value, password::update, "At least 8 characters", password = true,
+            error = if (attempted) passwordError(password.value) else null)
+        Action("Save password", { submit("Save password") })
+        Action("Send on WhatsApp", { submit("Send on WhatsApp") }, secondary = true, icon = R.drawable.payment_chat, accent = true)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RetailerSheet(title: String, close: () -> Unit, body: @Composable () -> Unit) {
     ModalBottomSheet(onDismissRequest = close, shape = QistShapes.Sheet, containerColor = Color.White,
         dragHandle = null, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(QistSpacing.Screen),
             verticalArrangement = Arrangement.spacedBy(QistSpacing.Section)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Reset app password", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 RoundButton(R.drawable.close, "Close", close, Canvas, Navy)
             }
-            Caption("Set a new password for $phone. Share it with the customer in person.")
-            Field("New password", password.value, password::update, "At least 8 characters", password = true,
-                error = if (attempted) passwordError(password.value) else null)
-            Action("Save password", { submit("Save password") })
-            Action("Send on WhatsApp", { submit("Send on WhatsApp") }, secondary = true, icon = R.drawable.payment_chat, accent = true)
+            body()
         }
     }
 }

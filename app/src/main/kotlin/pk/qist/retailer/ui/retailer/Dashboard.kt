@@ -20,8 +20,9 @@ import pk.qist.retailer.ui.theme.Divider
 import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
-internal fun Home(records: List<Record>, shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
+internal fun Home(plans: List<Plan>, collected: Int, shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
     open: (Record) -> Unit, startSale: () -> Unit) {
+    val attention = plans.filter { it.next?.let { item -> item.due <= item.today } == true }
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(152.dp).background(Navy))
         Column(Modifier.padding(QistSpacing.Screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -35,17 +36,16 @@ internal fun Home(records: List<Record>, shop: ShopDraft, go: (Page) -> Unit, sh
             }
             Panel() {
                 Caption("Collected this month")
-                Text("Rs. 186,000", style = MaterialTheme.typography.headlineLarge)
+                Text(money(collected), style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(progress = { 0.6f }, modifier = Modifier.fillMaxWidth().height(8.dp),
-                    color = Blue, trackColor = Divider, gapSize = 0.dp, drawStopIndicator = {})
+                ProgressBar(collected / 310000f)
                 Spacer(Modifier.height(6.dp))
                 Caption("of Rs. 310,000 expected")
             }
             AdaptiveGroup(8.dp) { cell ->
-                Summary("5", "Due today", cell.clickable { showDues(0) }, DueAmber)
-                Summary("5", "Overdue", cell.clickable { showDues(1) }, Destructive)
-                Summary("1", "Locked", cell.clickable { go(Page.Phones) })
+                Summary(attention.count { it.next?.status == Status.Today }.toString(), "Due today", cell.clickable { showDues(0) }, DueAmber)
+                Summary(attention.count { it.next?.status == Status.Overdue }.toString(), "Overdue", cell.clickable { showDues(1) }, Destructive)
+                Summary(plans.count { it.status == Status.Locked }.toString(), "Locked", cell.clickable { go(Page.Phones) })
             }
             AdaptiveGroup(10.dp) { cell ->
                 Action("New sale", startSale, cell, icon = R.drawable.retailer_add)
@@ -56,9 +56,9 @@ internal fun Home(records: List<Record>, shop: ShopDraft, go: (Page) -> Unit, sh
                     Text("Needs attention", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     TextButton({ showDues(0) }, contentPadding = PaddingValues(0.dp)) { Text("View all") }
                 }
-                records.outstanding().take(2).forEachIndexed { index, row ->
+                attention.take(2).forEach { plan ->
                     HorizontalDivider(color = Divider)
-                    RecordRow(row, row.model, dues[index], amount = true, open = open)
+                    DueRow(plan, plan.row.model, open)
                 }
             }
         }
@@ -81,7 +81,7 @@ private val settings = listOf(
 )
 
 @Composable
-internal fun More(shop: ShopDraft, go: (Page) -> Unit, preview: (String) -> Unit) {
+internal fun More(shop: ShopDraft, go: (Page) -> Unit, collections: () -> Unit, preview: (String) -> Unit) {
     PageColumn {
         Header("More")
         Panel(Modifier.clickable { preview(shop.displayName) }, PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
@@ -102,7 +102,7 @@ internal fun More(shop: ShopDraft, go: (Page) -> Unit, preview: (String) -> Unit
                         R.drawable.detail_logout -> go(Page.SignIn)
                         R.drawable.key -> go(Page.Change)
                         R.drawable.payment_shop -> go(Page.Payments)
-                        R.drawable.retail_cash -> go(Page.Dues)
+                        R.drawable.retail_cash -> collections()
                         else -> preview(item.label)
                     }
                 }

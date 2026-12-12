@@ -90,12 +90,7 @@ internal fun SaleFlow(d: SaleDraft, book: CustomerBook, exit: () -> Unit, previe
                         ))
                         Field("Customer app password", password.value, password::update, "Set a first password",
                             password = true, error = if (attempted) passwordError(password.value) else null)
-                        Row(Modifier.toggleable(consent, role = Role.Checkbox) { consent = it },
-                            horizontalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {
-                            Checkbox(consent, onCheckedChange = null)
-                            Text("The customer has read and agreed that this phone can be locked if an installment is overdue.",
-                                style = MaterialTheme.typography.bodyMedium)
-                        }
+                        CheckLine("The customer has read and agreed that this phone can be locked if an installment is overdue.", consent) { consent = it }
                     }
                     else -> Unit
                 }
@@ -127,9 +122,8 @@ private fun PhoneFields(d: SaleDraft, attempted: Boolean, focus: FocusRequester)
 @Composable
 private fun PlanFields(d: SaleDraft, attempted: Boolean) {
     val plan = d.plan
-    val currency: @Composable () -> Unit = { Text("Rs.", style = MaterialTheme.typography.labelLarge) }
-    Field("Total installment price", d.total, { d.total = it.digits().take(9) }, "0", numeric = true, trailing = currency)
-    Field("Advance received", d.advance, { d.advance = it.digits().take(9) }, "0", numeric = true, trailing = currency)
+    AmountField("Total installment price", d.total) { d.total = it }
+    AmountField("Advance received", d.advance) { d.advance = it }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Number of months", style = MaterialTheme.typography.titleMedium)
         Filters(terms, d.duration) { d.duration = it }
@@ -137,22 +131,7 @@ private fun PlanFields(d: SaleDraft, attempted: Boolean) {
     if (d.duration == terms.lastIndex) {
         Field("Custom months", d.customMonths, { d.customMonths = it.digits().take(3) }, "Months", numeric = true)
     }
-    var picking by remember { mutableStateOf(false) }
-    Box {
-        Field("First due date", d.due?.let { dueDate(it) }.orEmpty(), {}, "Select date", readOnly = true,
-            leading = R.drawable.tab_plan, trailing = { Icon(painterResource(R.drawable.chevron_down), null) },
-            error = if (attempted && d.due == null) "Select a due date." else null)
-        Box(Modifier.matchParentSize().clickable(role = Role.Button, onClickLabel = "Select due date") { picking = true })
-    }
-    if (picking) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = d.due)
-        DatePickerDialog(onDismissRequest = { picking = false }, confirmButton = {
-            TextButton(enabled = state.selectedDateMillis != null, onClick = {
-                d.due = state.selectedDateMillis
-                picking = false
-            }) { Text("Done") }
-        }, dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } }) { DatePicker(state) }
-    }
+    DateField("First due date", d.due, error = if (attempted && d.due == null) "Select a due date." else null) { d.due = it }
     Panel {
         Caption("Monthly installment")
         Text(money(plan?.monthly ?: 0), style = MaterialTheme.typography.headlineMedium)

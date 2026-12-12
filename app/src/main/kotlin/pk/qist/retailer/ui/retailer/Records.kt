@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 
 internal enum class Status(val label: String, val color: Color, val background: Color, val icon: Int) {
+    Paid("Paid", PaidGreen, PaidBackground, R.drawable.detail_check),
     Active("Active", PaidGreen, PaidBackground, R.drawable.detail_check),
     Overdue("Overdue", Destructive, DestructiveBackground, R.drawable.notice_overdue),
     Locked("Locked", Color.White, Navy, R.drawable.detail_lock),
@@ -99,29 +100,36 @@ internal fun Summary(value: String, label: String, modifier: Modifier, color: Co
 
 @Composable
 internal fun RecordRow(record: Record, detail: String, status: Status = record.status,
-    phone: Boolean = false, amount: Boolean = false, selected: Boolean? = null, open: ((Record) -> Unit)? = null) {
+    phone: Boolean = false, amount: Boolean = false, selected: Boolean? = null,
+    installment: Int? = null, payment: Payment? = null, open: ((Record) -> Unit)? = null) {
     val stacked = LocalRetailerLayout.current.stackDetails
     Row(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable { open(record) }).heightIn(min = if (phone) 64.dp else 68.dp)
         .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (phone) ScreenBadge(R.drawable.phone_outline, Blue, BlueBackground, 40, 19)
+        if (installment != null) Badge(status.icon, status.color, status.background)
+        else if (payment != null) ScreenBadge(R.drawable.retail_cash, PaidGreen, PaidBackground, 40, 20)
+        else if (phone) ScreenBadge(R.drawable.phone_outline, Blue, BlueBackground, 40, 19)
         else Avatar(record.initials)
         Column(Modifier.weight(1f)) {
-            Text(if (phone) record.model else record.name, maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+            Text(if (installment != null) "Installment $installment" else if (phone) record.model else record.name, maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Text(detail, maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (stacked && selected == null) RecordStatus(record, amount, status, Alignment.Start)
+            if (stacked && selected == null) RecordStatus(record, amount, status, payment, Alignment.Start)
         }
         if (selected == true) Icon(painterResource(R.drawable.detail_check), "Selected", tint = Blue)
-        if (!stacked && selected == null) RecordStatus(record, amount, status, Alignment.End)
-        if (phone) Chevron()
+        if (!stacked && selected == null) RecordStatus(record, amount, status, payment, Alignment.End)
+        if (phone && open != null) Chevron()
     }
 }
 
 @Composable
-private fun RecordStatus(record: Record, amount: Boolean, status: Status, alignment: Alignment.Horizontal) {
+private fun RecordStatus(record: Record, amount: Boolean, status: Status, payment: Payment?, alignment: Alignment.Horizontal) {
     Column(horizontalAlignment = alignment) {
+        if (payment != null) {
+            Text(money(payment.amount), color = if (payment.reason == null) PaidGreen else Destructive, style = MaterialTheme.typography.labelLarge)
+            return@Column
+        }
         if (amount) Text(money(record.amount), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         StatusPill(status)
     }
@@ -172,20 +180,27 @@ internal fun DirectoryRows(rows: List<Record>, phone: Boolean, open: (Record) ->
 }
 
 @Composable
-internal fun Dues(records: List<Record>, selected: Int, choose: (Int) -> Unit, open: (Record) -> Unit) {
+internal fun DueRow(plan: Plan, detail: String, open: (Record) -> Unit) {
+    val item = plan.next ?: return
+    RecordRow(plan.row.copy(amount = item.balance), detail, item.status, amount = true) { open(plan.row) }
+}
+
+@Composable
+internal fun Dues(plans: List<Plan>, selected: Int, choose: (Int) -> Unit, open: (Record) -> Unit) {
     val status = dues[selected]
-    val rows = records.outstanding()
+    val rows = plans.filter { it.next?.status == status }
     PageColumn {
         Header("Dues")
         Filters(listOf("Today", "Overdue", "Upcoming"), selected, choose)
         AdaptiveGroup(10.dp) { cell ->
             Summary(rows.size.toString(), "Installments", cell)
-            Summary(money(rows.sumOf { it.amount }), listOf("Due today", "Overdue total", "Next 7 days")[selected],
+            Summary(money(rows.sumOf { it.next?.balance ?: 0 }), listOf("Due today", "Overdue total", "Upcoming total")[selected],
                 cell, if (selected == 1) Destructive else Navy)
         }
-        Group(rows) { row ->
-            val detail = if (selected == 1) "${row.number + 1} days late" else "Installment ${row.number} of 12"
-            RecordRow(row, detail, status, amount = true, open = open)
+        Group(rows) { plan ->
+            val item = checkNotNull(plan.next)
+            val detail = if (selected == 1) "${(item.today - item.due) / DAY} days late" else "Installment ${item.number} of ${plan.parts.size}"
+            DueRow(plan, detail, open)
         }
     }
 }

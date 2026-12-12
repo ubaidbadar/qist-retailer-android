@@ -70,6 +70,15 @@ internal fun RetailerApp() {
     var read by rememberSaveable { mutableStateOf(false) }
     var shop by remember { mutableStateOf(ShopDraft()) }
     val book = remember(shop) { CustomerBook() }
+    val ledger = remember(book) { Ledger() }
+    val billing = remember(book) { Billing() }
+    val billingActive = billing.page != null
+    val plans = remember(book.rows, ledger) {
+        derivedStateOf { book.rows.filter { it.amount > 0 }.map(ledger::plan) }
+    }.value
+    val displayRows = book.rows.map { row ->
+        plans.firstOrNull { it.row.number == row.number }?.let { row.copy(status = it.status) } ?: row
+    }
     var sale by remember { mutableStateOf<SaleDraft?>(null) }
     val draft = sale
     fun startSale() { sale = SaleDraft(book.selected) }
@@ -101,8 +110,8 @@ internal fun RetailerApp() {
         dialog = row.name to "${row.phone}\n${row.model}\nIMEI ${row.imei}"
     }
     BackHandler(book.active || (page != Page.Home && page != Page.SignIn && page != Page.Splash), onBack = ::back)
-    val dark = draft?.scanning == true || draft == null && !book.active && (page == Page.Home || page == Page.Splash)
-    val showTabs = page in tabs && !book.active && draft == null
+    val dark = draft?.scanning == true || draft == null && !billingActive && !book.active && (page == Page.Home || page == Page.Splash)
+    val showTabs = page in tabs && !billingActive && !book.active && draft == null
     val window = LocalActivity.current?.window
     SideEffect {
         if (window != null) {
@@ -126,8 +135,9 @@ internal fun RetailerApp() {
     RetailerViewport(authentication = authentication) {
         Column(Modifier.fillMaxSize().background(if (dark) Navy else Canvas).statusBarsPadding()) {
             Box(Modifier.weight(1f).background(Canvas).then(if (showTabs) Modifier else Modifier.navigationBarsPadding())) {
-                if (draft != null) SaleFlow(draft, book, { sale = null }, ::preview)
-                else if (book.active) CustomerFlow(book, ::startSale, ::preview)
+                if (billingActive) BillingFlow(billing, ledger, shop.owner.ifBlank { "Ahmed Khan" }, ::preview)
+                else if (draft != null) SaleFlow(draft, book, { sale = null }, ::preview)
+                else if (book.active) CustomerFlow(book, displayRows, plans, billing::open, ::startSale, ::preview)
                 else key(page) {
                     when (page) {
                         Page.SignIn -> SignIn(::go)
@@ -136,12 +146,12 @@ internal fun RetailerApp() {
                         Page.Reset, Page.Change -> ResetPassword(page == Page.Change, ::back) {
                             go(if (page == Page.Change) Page.More else Page.SignIn)
                         }
-                        Page.Home -> Home(book.rows, shop, ::go, { dueFilter = it; go(Page.Dues) }, ::details, ::startSale)
-                        Page.Customers, Page.Phones -> Directory(book.rows, page == Page.Phones, { book.search = "" }, ::details) {
+                        Page.Home -> Home(plans, ledger.payments(2).collected(), shop, ::go, { dueFilter = it; go(Page.Dues) }, billing::open, ::startSale)
+                        Page.Customers, Page.Phones -> Directory(displayRows, page == Page.Phones, { book.search = "" }, ::details) {
                             if (page == Page.Phones) preview("Scan IMEI") else book.editor = Editor.Add
                         }
-                        Page.Dues -> Dues(book.rows, dueFilter, { dueFilter = it }, ::details)
-                        Page.More -> More(shop, ::go, ::preview)
+                        Page.Dues -> Dues(plans, dueFilter, { dueFilter = it }, billing::open)
+                        Page.More -> More(shop, ::go, billing::collections, ::preview)
                         Page.Inbox -> Inbox(read, { read = true }, ::back)
                         Page.Payments -> PageColumn {
                             Header("Payment methods", ::back)
