@@ -19,12 +19,15 @@ import pk.qist.retailer.ui.components.*
 import pk.qist.retailer.ui.theme.*
 
 @Composable
-internal fun CustomerEditor(book: CustomerBook, mode: Editor) {
+internal fun CustomerEditor(book: CustomerBook, mode: Editor,
+    cancel: () -> Unit = book::back, save: (Customer) -> Unit = book::save) {
     val adding = mode == Editor.Add
     var step by remember { mutableIntStateOf(if (mode == Editor.Documents) 2 else 1) }
-    val form = rememberRetailerForm(book.selected?.customer ?: Customer()) { draft ->
+    val current = if (adding) null else book.selected
+    fun errors(person: Person) = person.errors(book.duplicate(person, current?.number))
+    val form = rememberRetailerForm(current?.customer ?: Customer()) { draft ->
         when (step) {
-            1 -> draft.person.errors(book.duplicate(draft.person)).valid
+            1 -> errors(draft.person).valid
             2 -> true
             else -> draft.guarantor.errors(guarantor = true).valid && draft.relationship.isNotEmpty()
         }
@@ -33,7 +36,7 @@ internal fun CustomerEditor(book: CustomerBook, mode: Editor) {
     var attempted by remember(step) { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     fun back() {
-        if (adding && step > 1) step-- else book.back()
+        if (adding && step > 1) step-- else cancel()
     }
     BackHandler(onBack = ::back)
     val label = when (mode) {
@@ -45,10 +48,10 @@ internal fun CustomerEditor(book: CustomerBook, mode: Editor) {
         FormPage(label, {
             attempted = true
             form.submit(false) {
-                if (adding && step < 3) step++ else book.save(it)
+                if (adding && step < 3) step++ else save(it)
             }
         }, if (step == 3) "Skip guarantor" else null, {
-            book.save(draft.copy(guarantor = Person(), relationship = ""))
+            save(draft.copy(guarantor = Person(), relationship = ""))
         }) {
             when (mode) {
                 Editor.Add -> {
@@ -66,7 +69,7 @@ internal fun CustomerEditor(book: CustomerBook, mode: Editor) {
             }
             when (step) {
                 1 -> {
-                    PersonFields(draft.person, if (attempted) draft.person.errors(book.duplicate(draft.person)) else null) {
+                    PersonFields(draft.person, if (attempted) errors(draft.person) else null) {
                         form.update(draft.copy(person = it))
                     }
                     Field("Father or husband name", draft.family, { form.update(draft.copy(family = it)) }, "Name")
@@ -78,7 +81,9 @@ internal fun CustomerEditor(book: CustomerBook, mode: Editor) {
                     PersonFields(draft.guarantor, if (attempted) draft.guarantor.errors(guarantor = true) else null, true) {
                         form.update(draft.copy(guarantor = it))
                     }
-                    Relationship(draft.relationship, attempted) { form.update(draft.copy(relationship = it)) }
+                    SelectField("Relationship to customer", draft.relationship,
+                        listOf("Parent", "Spouse", "Brother", "Sister", "Friend", "Other"),
+                        if (attempted && draft.relationship.isEmpty()) "Select a relationship." else null) { form.update(draft.copy(relationship = it)) }
                 }
             }
         }
@@ -103,15 +108,15 @@ private fun PersonFields(person: Person, errors: PersonErrors?, guarantor: Boole
 }
 
 @Composable
-private fun Relationship(value: String, attempted: Boolean, choose: (String) -> Unit) {
+internal fun SelectField(label: String, value: String, options: List<String>, error: String? = null, choose: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        Field("Relationship to customer", value, {}, "Select", readOnly = true,
-            error = if (attempted && value.isEmpty()) "Select a relationship." else null,
+        Field(label, value, {}, "Select", readOnly = true,
+            error = error,
             trailing = { Icon(painterResource(R.drawable.chevron_down), null) })
-        Box(Modifier.matchParentSize().clickable(onClickLabel = "Select relationship", role = Role.Button) { expanded = true })
+        Box(Modifier.matchParentSize().clickable(onClickLabel = label, role = Role.Button) { expanded = true })
         DropdownMenu(expanded, { expanded = false }) {
-            listOf("Parent", "Spouse", "Brother", "Sister", "Friend", "Other").forEach { option ->
+            options.forEach { option ->
                 DropdownMenuItem(text = { Text(option) }, onClick = {
                     choose(option)
                     expanded = false

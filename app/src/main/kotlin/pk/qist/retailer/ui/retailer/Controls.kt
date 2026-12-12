@@ -74,14 +74,18 @@ internal fun RoundButton(icon: Int, label: String, click: () -> Unit, background
 @Composable
 internal fun Action(
     label: String, click: () -> Unit, modifier: Modifier = Modifier,
-    secondary: Boolean = false, icon: Int? = null, accent: Boolean = false,
+    secondary: Boolean = false, icon: Int? = null, accent: Boolean = false, enabled: Boolean = true, cyan: Boolean = false,
 ) {
     val tint = if (accent) Blue else Navy
     Button(
-        onClick = click,
+        onClick = click, enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
         shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(if (secondary) Color.White else Blue, if (secondary) tint else Color.White),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = when { cyan -> Cyan; secondary -> Color.White; else -> Blue },
+            contentColor = if (secondary || cyan) tint else Color.White,
+            disabledContainerColor = InputBorder, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
         border = if (secondary) BorderStroke(1.dp, if (accent) Blue else InputBorder) else null,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
     ) {
@@ -97,7 +101,7 @@ internal fun Action(
 internal fun Field(
     label: String, value: String, change: (String) -> Unit, hint: String,
     phone: Boolean = false, password: Boolean = false, error: String? = null, search: Boolean = false,
-    modifier: Modifier = Modifier, numeric: Boolean = false, readOnly: Boolean = false,
+    modifier: Modifier = Modifier, numeric: Boolean = false, readOnly: Boolean = false, leading: Int? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var visible by remember { mutableStateOf(false) }
@@ -135,8 +139,8 @@ internal fun Field(
                     password -> KeyboardType.Password
                     else -> KeyboardType.Text
                 }),
-                leadingIcon = if (!search) null else ({
-                    Icon(painterResource(R.drawable.retailer_search), null, Modifier.size(18.dp))
+                leadingIcon = if (!search && leading == null) null else ({
+                    Icon(painterResource(leading ?: R.drawable.retailer_search), null, Modifier.size(18.dp))
                 }),
                 trailingIcon = if (!password) trailing else ({
                     IconButton(onClick = { visible = !visible }) {

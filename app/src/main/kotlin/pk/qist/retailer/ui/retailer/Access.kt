@@ -34,17 +34,27 @@ internal fun Splash() {
 @Composable
 internal fun FormPage(
     primary: String, submit: () -> Unit, link: String? = null, linkClick: () -> Unit = {},
-    inset: Dp = QistSpacing.Screen, icon: Int? = null, content: @Composable ColumnScope.() -> Unit,
+    inset: Dp = QistSpacing.Screen, icon: Int? = null, enabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    FormLayout(inset, footer = {
+        Action(primary, submit, icon = icon, enabled = enabled)
+        if (link != null) TextButton(onClick = linkClick, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text(link)
+        }
+    }, content = content)
+}
+
+@Composable
+internal fun FormLayout(
+    inset: Dp = QistSpacing.Screen, footer: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
             .padding(horizontal = inset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(QistSpacing.Section)) {
             content()
             Spacer(Modifier.weight(1f))
-            Action(primary, submit, icon = icon)
-            if (link != null) TextButton(onClick = linkClick, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(link)
-            }
+            footer()
         }
     }
 }
@@ -219,13 +229,13 @@ internal fun PaymentOptions(shop: ShopDraft) {
 }
 
 @Composable
-internal fun StepProgress(step: Int, label: String) {
+internal fun StepProgress(step: Int, label: String, total: Int = 3) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(3) { index ->
+            repeat(total) { index ->
                 Box(Modifier.weight(1f).height(6.dp).background(if (index < step) Blue else InputBorder, CircleShape))
             }
         }
-        Caption("Step $step of 3 · $label")
+        Caption("Step $step of $total · $label")
     }
 }

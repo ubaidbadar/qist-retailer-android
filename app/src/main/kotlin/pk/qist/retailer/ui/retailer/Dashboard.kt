@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 internal fun Home(records: List<Record>, shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
-    open: (Record) -> Unit, preview: (String) -> Unit) {
+    open: (Record) -> Unit, startSale: () -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(152.dp).background(Navy))
         Column(Modifier.padding(QistSpacing.Screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -48,7 +48,7 @@ internal fun Home(records: List<Record>, shop: ShopDraft, go: (Page) -> Unit, sh
                 Summary("1", "Locked", cell.clickable { go(Page.Phones) })
             }
             AdaptiveGroup(10.dp) { cell ->
-                Action("New sale", { preview("New sale") }, cell, icon = R.drawable.retailer_add)
+                Action("New sale", startSale, cell, icon = R.drawable.retailer_add)
                 Action("Collect", { showDues(0) }, cell, true, R.drawable.retail_cash, true)
             }
             Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {

@@ -21,25 +21,25 @@ import pk.qist.retailer.ui.theme.Canvas
 import pk.qist.retailer.ui.theme.Divider
 
 @Composable
-internal fun CustomerFlow(book: CustomerBook, preview: (String) -> Unit) {
+internal fun CustomerFlow(book: CustomerBook, startSale: () -> Unit, preview: (String) -> Unit) {
     val mode = book.editor
     val row = book.selected
     when {
         mode != null -> CustomerEditor(book, mode)
-        row != null -> Profile(row, book, preview)
+        row != null -> Profile(row, book, startSale, preview)
         else -> Search(book)
     }
 }
 
 @Composable
-internal fun CustomerSearchField(query: String, launch: (() -> Unit)? = null, change: (String) -> Unit = {}) {
+internal fun CustomerSearchField(query: String, launch: (() -> Unit)? = null, autoFocus: Boolean = true, change: (String) -> Unit = {}) {
     val focus = remember { FocusRequester() }
     Box {
         Field("Search", query, change, "Search name, phone or CNIC", search = true,
             readOnly = launch != null, modifier = Modifier.focusRequester(focus))
         if (launch != null) {
             Box(Modifier.matchParentSize().clickable(onClickLabel = "Search customers", role = Role.Button, onClick = launch))
-        } else {
+        } else if (autoFocus) {
             LaunchedEffect(Unit) { focus.requestFocus() }
         }
     }
@@ -73,10 +73,10 @@ private val shortcuts = listOf("Call" to R.drawable.payment_call, "WhatsApp" to 
     "Password" to R.drawable.key, "Edit" to R.drawable.edit)
 
 @Composable
-private fun Profile(row: Record, book: CustomerBook, preview: (String) -> Unit) {
+private fun Profile(row: Record, book: CustomerBook, startSale: () -> Unit, preview: (String) -> Unit) {
     var reset by remember { mutableStateOf(false) }
     val customer = row.customer
-    FormPage("New sale for this customer", { preview("New sale") }, icon = R.drawable.retailer_add) {
+    FormPage("New sale for this customer", startSale, icon = R.drawable.retailer_add) {
         Header("Customer", book::back)
         Panel(padding = PaddingValues(horizontal = 14.dp)) { RecordRow(row, row.phone) }
         val columns = if (LocalRetailerLayout.current.stackDetails) 2 else 4
@@ -112,20 +112,7 @@ private fun Profile(row: Record, book: CustomerBook, preview: (String) -> Unit) 
                 }
             }
         }
-        Group(listOf("CNIC" to row.cnic, "Address" to customer.address, "Guarantor" to customer.guarantor.name)) { (label, value) ->
-            val text = value.ifBlank { "—" }
-            if (LocalRetailerLayout.current.stackDetails) {
-                Column(Modifier.padding(vertical = 10.dp)) {
-                    Caption(label)
-                    Text(text, style = MaterialTheme.typography.labelLarge)
-                }
-            } else {
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Caption(label)
-                    Text(text, Modifier.weight(1f), textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
+        DetailPanel(listOf("CNIC" to row.cnic, "Address" to customer.address, "Guarantor" to customer.guarantor.name))
         Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             val count = customer.documents.size
             MenuRow("Documents", R.drawable.detail_document, "$count " + if (count == 1) "file" else "files") {
@@ -161,6 +148,24 @@ private fun CustomerPassword(phone: String, close: () -> Unit, preview: (String)
                 error = if (attempted) passwordError(password.value) else null)
             Action("Save password", { submit("Save password") })
             Action("Send on WhatsApp", { submit("Send on WhatsApp") }, secondary = true, icon = R.drawable.payment_chat, accent = true)
+        }
+    }
+}
+
+@Composable
+internal fun DetailPanel(items: List<Pair<String, String>>) {
+    Group(items) { (label, value) ->
+        val text = value.ifBlank { "—" }
+        if (LocalRetailerLayout.current.stackDetails) {
+            Column(Modifier.padding(vertical = 10.dp)) {
+                Caption(label)
+                Text(text, style = MaterialTheme.typography.labelLarge)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Caption(label)
+                Text(text, Modifier.weight(1f), textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

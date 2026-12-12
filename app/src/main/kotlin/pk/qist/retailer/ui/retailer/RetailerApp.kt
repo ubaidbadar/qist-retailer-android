@@ -70,6 +70,9 @@ internal fun RetailerApp() {
     var read by rememberSaveable { mutableStateOf(false) }
     var shop by remember { mutableStateOf(ShopDraft()) }
     val book = remember(shop) { CustomerBook() }
+    var sale by remember { mutableStateOf<SaleDraft?>(null) }
+    val draft = sale
+    fun startSale() { sale = SaleDraft(book.selected) }
     var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun go(next: Page) {
         if (next == Page.SignIn) {
@@ -98,14 +101,14 @@ internal fun RetailerApp() {
         dialog = row.name to "${row.phone}\n${row.model}\nIMEI ${row.imei}"
     }
     BackHandler(book.active || (page != Page.Home && page != Page.SignIn && page != Page.Splash), onBack = ::back)
-    val dark = !book.active && (page == Page.Home || page == Page.Splash)
-    val showTabs = page in tabs && !book.active
+    val dark = draft?.scanning == true || draft == null && !book.active && (page == Page.Home || page == Page.Splash)
+    val showTabs = page in tabs && !book.active && draft == null
     val window = LocalActivity.current?.window
     SideEffect {
         if (window != null) {
             val bars = WindowCompat.getInsetsController(window, window.decorView)
             bars.isAppearanceLightStatusBars = !dark
-            bars.isAppearanceLightNavigationBars = page != Page.Splash
+            bars.isAppearanceLightNavigationBars = page != Page.Splash && draft?.scanning != true
         }
     }
     if (page == Page.Splash) {
@@ -116,14 +119,15 @@ internal fun RetailerApp() {
         Splash()
         return
     }
-    val authentication = book.editor != null || when (page) {
+    val authentication = draft != null || book.editor != null || when (page) {
         Page.SignIn, Page.Account, Page.Shop, Page.Methods, Page.Forgot, Page.Reset -> true
         else -> false
     }
     RetailerViewport(authentication = authentication) {
         Column(Modifier.fillMaxSize().background(if (dark) Navy else Canvas).statusBarsPadding()) {
             Box(Modifier.weight(1f).background(Canvas).then(if (showTabs) Modifier else Modifier.navigationBarsPadding())) {
-                if (book.active) CustomerFlow(book, ::preview)
+                if (draft != null) SaleFlow(draft, book, { sale = null }, ::preview)
+                else if (book.active) CustomerFlow(book, ::startSale, ::preview)
                 else key(page) {
                     when (page) {
                         Page.SignIn -> SignIn(::go)
@@ -132,7 +136,7 @@ internal fun RetailerApp() {
                         Page.Reset, Page.Change -> ResetPassword(page == Page.Change, ::back) {
                             go(if (page == Page.Change) Page.More else Page.SignIn)
                         }
-                        Page.Home -> Home(book.rows, shop, ::go, { dueFilter = it; go(Page.Dues) }, ::details, ::preview)
+                        Page.Home -> Home(book.rows, shop, ::go, { dueFilter = it; go(Page.Dues) }, ::details, ::startSale)
                         Page.Customers, Page.Phones -> Directory(book.rows, page == Page.Phones, { book.search = "" }, ::details) {
                             if (page == Page.Phones) preview("Scan IMEI") else book.editor = Editor.Add
                         }

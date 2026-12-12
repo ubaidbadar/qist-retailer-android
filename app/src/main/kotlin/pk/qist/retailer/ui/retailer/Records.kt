@@ -99,7 +99,7 @@ internal fun Summary(value: String, label: String, modifier: Modifier, color: Co
 
 @Composable
 internal fun RecordRow(record: Record, detail: String, status: Status = record.status,
-    phone: Boolean = false, amount: Boolean = false, open: ((Record) -> Unit)? = null) {
+    phone: Boolean = false, amount: Boolean = false, selected: Boolean? = null, open: ((Record) -> Unit)? = null) {
     val stacked = LocalRetailerLayout.current.stackDetails
     Row(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable { open(record) }).heightIn(min = if (phone) 64.dp else 68.dp)
         .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
@@ -111,9 +111,10 @@ internal fun RecordRow(record: Record, detail: String, status: Status = record.s
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Text(detail, maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (stacked) RecordStatus(record, amount, status, Alignment.Start)
+            if (stacked && selected == null) RecordStatus(record, amount, status, Alignment.Start)
         }
-        if (!stacked) RecordStatus(record, amount, status, Alignment.End)
+        if (selected == true) Icon(painterResource(R.drawable.detail_check), "Selected", tint = Blue)
+        if (!stacked && selected == null) RecordStatus(record, amount, status, Alignment.End)
         if (phone) Chevron()
     }
 }
@@ -127,7 +128,7 @@ private fun RecordStatus(record: Record, amount: Boolean, status: Status, alignm
 }
 
 @Composable
-private fun Filters(options: List<String>, selected: Int, choose: (Int) -> Unit) {
+internal fun Filters(options: List<String>, selected: Int, choose: (Int) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEachIndexed { index, option ->
             val active = index == selected
@@ -190,8 +191,12 @@ internal fun Dues(records: List<Record>, selected: Int, choose: (Int) -> Unit, o
 }
 
 @Composable
-internal fun <T> Group(rows: List<T>, content: @Composable (T) -> Unit) {
+internal fun <T> Group(rows: List<T>, title: String? = null, content: @Composable (T) -> Unit) {
     Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        if (title != null) {
+            Text(title, Modifier.padding(vertical = 10.dp), style = MaterialTheme.typography.titleMedium)
+            HorizontalDivider(color = Divider)
+        }
         if (rows.isEmpty()) Text("No matches found", Modifier.padding(vertical = 16.dp))
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = Divider)

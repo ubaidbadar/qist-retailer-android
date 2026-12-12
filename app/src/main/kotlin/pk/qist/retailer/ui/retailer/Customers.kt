@@ -62,16 +62,20 @@ internal class CustomerBook {
     val active get() = editor != null || selectedId != null || search != null
 
     fun open(row: Record) { selectedId = row.number }
-    fun duplicate(person: Person) = rows.any {
-        it.number != selectedId && it.cnic.digits() == person.cnic.digits()
+    fun duplicate(person: Person, exclude: Int? = selectedId) = rows.any {
+        it.number != exclude && it.cnic.digits() == person.cnic.digits()
+    }
+
+    fun add(customer: Customer): Record {
+        val added = Record(customer, "", Status.Active, 0, nextId++)
+        rows = listOf(added) + rows
+        return added
     }
 
     fun save(customer: Customer) {
         val row = selected
         if (row == null) {
-            val added = Record(customer, "", Status.Active, 0, nextId++)
-            rows = listOf(added) + rows
-            open(added)
+            open(add(customer))
             search = null
         } else {
             rows = rows.map { if (it.number == row.number) row.copy(customer = customer) else it }
