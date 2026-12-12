@@ -5,28 +5,21 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import pk.qist.retailer.R
-import pk.qist.retailer.ui.components.*
 import pk.qist.retailer.ui.theme.*
-import pk.qist.retailer.ui.theme.Canvas
-import pk.qist.retailer.ui.theme.Divider
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextOverflow
+import pk.qist.retailer.ui.layout.LocalRetailerLayout
 
 @Composable
 internal fun Logo(size: Int) {
@@ -36,22 +29,46 @@ internal fun Logo(size: Int) {
     }
 }
 
+internal fun stackHeaderAction(compact: Boolean, width: Int, title: Int, gap: Int, action: Int): Boolean =
+    compact || title + gap + action > width
+
 @Composable
-internal fun Header(title: String, back: (() -> Unit)? = null, action: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {
-        if (back != null) RoundButton(R.drawable.notice_back, "Back", back)
-        Text(title, Modifier.weight(1f).semantics { heading() },
-            style = if (back == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall)
-        action()
+internal fun Header(title: String, back: (() -> Unit)? = null, action: (@Composable () -> Unit)? = null) {
+    val stack = LocalRetailerLayout.current.stackDetails
+    val gap = QistSpacing.Item
+    // Measure the actual label and action so intermediate font sizes also fit.
+    androidx.compose.ui.layout.Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                if (back != null) RoundButton(R.drawable.notice_back, "Back", back)
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            }
+            if (action != null) Box { action() }
+        },
+    ) { children, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val heading = children.first().measure(loose)
+        val button = children.getOrNull(1)?.measure(loose)
+        val width = constraints.maxWidth
+        val stacked = button != null && stackHeaderAction(stack, width, heading.width, gap.roundToPx(), button.width)
+        val buttonHeight = button?.height ?: 0
+        val height = if (stacked) heading.height + buttonHeight else maxOf(heading.height, buttonHeight)
+        layout(width, height) {
+            heading.placeRelative(0, if (stacked) 0 else (height - heading.height) / 2)
+            button?.placeRelative(width - button.width, if (stacked) heading.height else (height - buttonHeight) / 2)
+        }
     }
 }
 
 @Composable
 internal fun RoundButton(icon: Int, label: String, click: () -> Unit, background: Color = Color.White) {
-    IconButton(onClick = click, modifier = Modifier.size(44.dp).background(background, CircleShape)) {
-        Icon(painterResource(icon), label, Modifier.size(20.dp), tint = if (background == Color.White) Navy else Color.White)
-    }
+    FilledIconButton(
+        onClick = click, modifier = Modifier.size(48.dp),
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = background, contentColor = if (background == Color.White) Navy else Color.White,
+        ),
+    ) { Icon(painterResource(icon), label) }
 }
 
 @Composable
@@ -62,16 +79,17 @@ internal fun Action(
     val tint = if (accent) Blue else Navy
     Button(
         onClick = click,
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
+        shape = CircleShape,
         colors = ButtonDefaults.buttonColors(if (secondary) Color.White else Blue, if (secondary) tint else Color.White),
         border = if (secondary) BorderStroke(1.dp, if (accent) Blue else InputBorder) else null,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
     ) {
         if (icon != null) {
-            Icon(painterResource(icon), null, Modifier.size(18.dp))
+            Icon(painterResource(icon), null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -81,47 +99,49 @@ internal fun Field(
     phone: Boolean = false, password: Boolean = false, error: String? = null, search: Boolean = false,
 ) {
     var visible by remember { mutableStateOf(false) }
-    var focused by remember { mutableStateOf(false) }
-    val shape = if (search) CircleShape else QistShapes.Input
-    val outline = when {
-        error != null -> Destructive
-        focused -> Blue
-        else -> InputBorder
-    }
     Column {
         if (!search) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(6.dp))
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
         }
-        BasicTextField(
-            value = value, onValueChange = { change(if (phone) it.filter(Char::isDigit).take(10) else it) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
-                .semantics { contentDescription = label },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Navy),
-            cursorBrush = SolidColor(Blue),
-            visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = when {
-                phone -> KeyboardType.Phone
-                password -> KeyboardType.Password
-                else -> KeyboardType.Text
-            }),
-        ) { input ->
-            Row(Modifier.fillMaxWidth().heightIn(min = if (search) 48.dp else 52.dp)
-                .background(Color.White, shape).border(if (focused || error != null) 2.dp else 1.dp, outline, shape)
-                .padding(start = 16.dp, end = if (password) 4.dp else 16.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (phone) Text("+92", fontWeight = FontWeight.Bold)
-                if (search) Icon(painterResource(R.drawable.retailer_search), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Text(hint, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    input()
-                }
-                if (password) IconButton(onClick = { visible = !visible }) {
-                    Icon(painterResource(if (visible) R.drawable.password_eye_off else R.drawable.password_eye),
-                        if (visible) "Hide password" else "Show password", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (phone) {
+                Surface(
+                    modifier = Modifier.width(84.dp).heightIn(min = 56.dp),
+                    shape = QistShapes.Input, color = Color.White, border = BorderStroke(1.dp, InputBorder),
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("+92", style = MaterialTheme.typography.titleMedium) }
                 }
             }
+            OutlinedTextField(
+                value = value,
+                onValueChange = { change(if (phone) it.filter(Char::isDigit).take(10) else it) },
+                singleLine = true,
+                modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = label },
+                placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                shape = if (search) CircleShape else QistShapes.Input,
+                isError = error != null,
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = Color.White, focusedContainerColor = Color.White,
+                    errorContainerColor = Color.White, errorBorderColor = Destructive,
+                    unfocusedBorderColor = if (password) Blue else InputBorder, focusedBorderColor = Blue,
+                ),
+                visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = when {
+                    phone -> KeyboardType.Phone
+                    password -> KeyboardType.Password
+                    else -> KeyboardType.Text
+                }),
+                leadingIcon = if (!search) null else ({
+                    Icon(painterResource(R.drawable.retailer_search), null, Modifier.size(18.dp))
+                }),
+                trailingIcon = if (!password) null else ({
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(painterResource(if (visible) R.drawable.password_eye_off else R.drawable.password_eye),
+                            if (visible) "Hide password" else "Show password")
+                    }
+                }),
+            )
         }
         if (error != null) Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.notice_overdue), null, Modifier.size(16.dp), tint = Destructive)

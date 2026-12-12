@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 import pk.qist.retailer.ui.layout.RetailerViewport
+import androidx.compose.ui.text.rememberTextMeasurer
 
 internal enum class Page {
     Splash, SignIn, Account, Shop, Methods, Forgot, Reset, Home, Customers, Dues, Phones, More, Inbox, Change, Payments
@@ -40,17 +41,22 @@ private val tabs = mapOf(
 
 @Composable
 private fun Navigation(page: Page, go: (Page) -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
     Column(Modifier.background(Color.White).navigationBarsPadding()) {
         HorizontalDivider(color = Divider)
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            tabs.forEach { (tab, icon) ->
-                val selected = page == tab
-                val tint = if (selected) Blue else MaterialTheme.colorScheme.onSurfaceVariant
-                Column(Modifier.weight(1f).selectable(selected, role = Role.Tab) { go(tab) }
-                    .heightIn(min = 64.dp).padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(painterResource(icon), null, Modifier.size(22.dp), tint = tint)
-                    Text(tab.name, color = tint, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = tabs.keys.any { measurer.measure(it.name, labelStyle).size.width > constraints.maxWidth / tabs.size }
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
+                tabs.forEach { (tab, icon) ->
+                    val selected = page == tab
+                    val tint = if (selected) Blue else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(Modifier.weight(1f).selectable(selected, role = Role.Tab) { go(tab) }
+                        .heightIn(min = 64.dp).padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(painterResource(icon), if (compact) tab.name else null, Modifier.size(22.dp), tint = tint)
+                        if (!compact) Text(tab.name, color = tint, style = labelStyle)
+                    }
                 }
             }
         }
@@ -106,7 +112,11 @@ internal fun RetailerApp() {
         Splash()
         return
     }
-    RetailerViewport(authentication = page !in tabs) {
+    val authentication = when (page) {
+        Page.SignIn, Page.Account, Page.Shop, Page.Methods, Page.Forgot, Page.Reset -> true
+        else -> false
+    }
+    RetailerViewport(authentication = authentication) {
         Column(Modifier.fillMaxSize().background(if (dark) Navy else Canvas).statusBarsPadding()) {
             Box(Modifier.weight(1f).background(Canvas).then(if (page in tabs) Modifier else Modifier.navigationBarsPadding())) {
                 key(page) {

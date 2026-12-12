@@ -21,7 +21,7 @@ internal val Cyan = Color(0xFF22D3EE)
 
 internal val Blue = Color(0xFF2F3FE0)
 
-internal val Canvas = Color(0xFFF5F6FD)
+internal val Canvas = Color(0xFFF5F7FC)
 
 internal val Coral = Color(0xFFFFA383)
 

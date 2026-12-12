@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.*
 import pk.qist.retailer.ui.theme.*
 
 @Composable
-internal fun Panel(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(QistSpacing.Section), content: @Composable ColumnScope.() -> Unit) {
+internal fun Panel(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(QistSpacing.Screen), content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier = modifier.fillMaxWidth(), color = Color.White, shape = QistShapes.Card) {
         Column(Modifier.padding(padding), content = content)
     }

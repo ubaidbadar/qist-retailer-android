@@ -33,7 +33,7 @@ internal fun Home(shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
                 }
                 RoundButton(R.drawable.detail_bell, "Notifications", { go(Page.Inbox) }, DeepSurface)
             }
-            Panel(padding = PaddingValues(20.dp)) {
+            Panel() {
                 Caption("Collected this month")
                 Text("Rs. 186,000", style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.height(10.dp))
@@ -42,14 +42,14 @@ internal fun Home(shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
                 Spacer(Modifier.height(6.dp))
                 Caption("of Rs. 310,000 expected")
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Summary("5", "Due today", Modifier.weight(1f).clickable { showDues(0) }, DueAmber)
-                Summary("5", "Overdue", Modifier.weight(1f).clickable { showDues(1) }, Destructive)
-                Summary("1", "Locked", Modifier.weight(1f).clickable { go(Page.Phones) })
+            AdaptiveGroup(8.dp) { cell ->
+                Summary("5", "Due today", cell.clickable { showDues(0) }, DueAmber)
+                Summary("5", "Overdue", cell.clickable { showDues(1) }, Destructive)
+                Summary("1", "Locked", cell.clickable { go(Page.Phones) })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Action("New sale", { preview("New sale") }, Modifier.weight(1f), icon = R.drawable.retailer_add)
-                Action("Collect", { showDues(0) }, Modifier.weight(1f), true, R.drawable.retail_cash, true)
+            AdaptiveGroup(10.dp) { cell ->
+                Action("New sale", { preview("New sale") }, cell, icon = R.drawable.retailer_add)
+                Action("Collect", { showDues(0) }, cell, true, R.drawable.retail_cash, true)
             }
             Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -131,7 +131,7 @@ private val inbox = listOf(
 internal fun Inbox(read: Boolean, markRead: () -> Unit, back: () -> Unit) {
     PageColumn {
         Header("Notifications", back) {
-            TextButton(onClick = markRead, enabled = !read, contentPadding = PaddingValues(0.dp)) {
+            TextButton(onClick = markRead, enabled = !read) {
                 Text(if (read) "All read" else "Mark all read")
             }
         }

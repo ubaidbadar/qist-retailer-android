@@ -38,7 +38,7 @@ private fun FormPage(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
-            .padding(horizontal = inset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            .padding(horizontal = inset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(QistSpacing.Section)) {
             content()
             Spacer(Modifier.weight(1f))
             Action(primary, submit)

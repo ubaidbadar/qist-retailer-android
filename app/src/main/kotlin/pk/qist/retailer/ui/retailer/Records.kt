@@ -13,6 +13,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import pk.qist.retailer.R
+import pk.qist.retailer.ui.layout.LocalRetailerLayout
 import pk.qist.retailer.ui.components.*
 import pk.qist.retailer.ui.theme.*
 import pk.qist.retailer.ui.theme.Canvas
@@ -70,6 +71,15 @@ private fun StatusPill(status: Status) {
 }
 
 @Composable
+internal fun AdaptiveGroup(gap: Dp, content: @Composable (Modifier) -> Unit) {
+    if (LocalRetailerLayout.current.stackDetails) {
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) { content(Modifier.fillMaxWidth()) }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) { content(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
 internal fun Summary(value: String, label: String, modifier: Modifier, color: Color = Navy) {
     Panel(modifier) {
         Text(value, style = MaterialTheme.typography.titleLarge, fontSize = 19.sp, color = color)
@@ -80,22 +90,29 @@ internal fun Summary(value: String, label: String, modifier: Modifier, color: Co
 @Composable
 internal fun RecordRow(record: Record, detail: String, status: Status = record.status,
     phone: Boolean = false, amount: Boolean = false, open: (Record) -> Unit) {
+    val stacked = LocalRetailerLayout.current.stackDetails
     Row(Modifier.fillMaxWidth().clickable { open(record) }.heightIn(min = if (phone) 64.dp else 68.dp)
         .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (phone) ScreenBadge(R.drawable.phone_outline, Blue, BlueBackground, 40, 19)
         else Avatar(record.initials)
         Column(Modifier.weight(1f)) {
-            Text(if (phone) record.model else record.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(if (phone) record.model else record.name, maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+            Text(detail, maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (stacked) RecordStatus(record, amount, status, Alignment.Start)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            if (amount) Text(money(record.amount), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            StatusPill(status)
-        }
+        if (!stacked) RecordStatus(record, amount, status, Alignment.End)
         if (phone) Chevron()
+    }
+}
+
+@Composable
+private fun RecordStatus(record: Record, amount: Boolean, status: Status, alignment: Alignment.Horizontal) {
+    Column(horizontalAlignment = alignment) {
+        if (amount) Text(money(record.amount), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        StatusPill(status)
     }
 }
 
@@ -146,10 +163,10 @@ internal fun Dues(selected: Int, choose: (Int) -> Unit, open: (Record) -> Unit) 
     PageColumn {
         Header("Dues")
         Filters(listOf("Today", "Overdue", "Upcoming"), selected, choose)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Summary(rows.size.toString(), "Installments", Modifier.weight(1f))
+        AdaptiveGroup(10.dp) { cell ->
+            Summary(rows.size.toString(), "Installments", cell)
             Summary(money(rows.sumOf { it.amount }), listOf("Due today", "Overdue total", "Next 7 days")[selected],
-                Modifier.weight(1f), if (selected == 1) Destructive else Navy)
+                cell, if (selected == 1) Destructive else Navy)
         }
         Group(rows) { row ->
             val detail = if (selected == 1) "${row.number + 1} days late" else "Installment ${row.number} of 12"
@@ -172,5 +189,5 @@ internal fun <T> Group(rows: List<T>, content: @Composable (T) -> Unit) {
 @Composable
 internal fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(QistSpacing.Screen),
-        verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+        verticalArrangement = Arrangement.spacedBy(QistSpacing.Section), content = content)
 }

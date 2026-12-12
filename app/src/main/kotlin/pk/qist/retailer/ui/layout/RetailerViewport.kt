@@ -1,6 +1,11 @@
 package pk.qist.retailer.ui.layout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,21 +22,33 @@ import androidx.compose.ui.unit.dp
 import pk.qist.retailer.ui.theme.Canvas
 
 @Immutable
-internal data class RetailerLayout(val screenPadding: Dp = 20.dp, val authPadding: Dp = 24.dp, val stackDetails: Boolean = false)
-internal val LocalRetailerLayout = staticCompositionLocalOf { RetailerLayout() }
+internal data class RetailerLayout(
+    val screenPadding: Dp,
+    val authPadding: Dp,
+    val stackDetails: Boolean,
+    val maxContentWidth: Dp,
+)
+
+internal fun retailerLayout(width: Dp, fontScale: Float, authentication: Boolean): RetailerLayout {
+    val narrow = width < 360.dp
+    return RetailerLayout(
+        screenPadding = if (narrow) 16.dp else 20.dp,
+        authPadding = if (narrow) 16.dp else 24.dp,
+        stackDetails = narrow || fontScale >= 1.3f,
+        maxContentWidth = if (authentication) 600.dp else 840.dp,
+    )
+}
+
+internal val LocalRetailerLayout = staticCompositionLocalOf { retailerLayout(390.dp, 1f, false) }
 
 /** Bound content, rather than overriding density or the customer's accessibility font size. */
 @Composable
 internal fun RetailerViewport(authentication: Boolean, content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Canvas), contentAlignment = Alignment.TopCenter) {
-        val narrow = maxWidth < 360.dp
-        val layout = RetailerLayout(
-            screenPadding = if (narrow) 16.dp else 20.dp,
-            authPadding = if (narrow) 16.dp else 24.dp,
-            stackDetails = narrow || LocalDensity.current.fontScale >= 1.3f,
-        )
+    BoxWithConstraints(Modifier.fillMaxSize().background(Canvas)
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)), contentAlignment = Alignment.TopCenter) {
+        val layout = retailerLayout(maxWidth, LocalDensity.current.fontScale, authentication)
         CompositionLocalProvider(LocalRetailerLayout provides layout) {
-            Box(Modifier.widthIn(max = if (authentication) 600.dp else 840.dp).fillMaxSize()) { content() }
+            Box(Modifier.widthIn(max = layout.maxContentWidth).fillMaxSize()) { content() }
         }
     }
 }
