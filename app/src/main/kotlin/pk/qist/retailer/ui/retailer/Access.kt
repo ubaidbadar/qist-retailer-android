@@ -32,16 +32,16 @@ internal fun Splash() {
 }
 
 @Composable
-private fun FormPage(
+internal fun FormPage(
     primary: String, submit: () -> Unit, link: String? = null, linkClick: () -> Unit = {},
-    inset: Dp = QistSpacing.Screen, content: @Composable ColumnScope.() -> Unit,
+    inset: Dp = QistSpacing.Screen, icon: Int? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
             .padding(horizontal = inset, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(QistSpacing.Section)) {
             content()
             Spacer(Modifier.weight(1f))
-            Action(primary, submit)
+            Action(primary, submit, icon = icon)
             if (link != null) TextButton(onClick = linkClick, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(link)
             }
@@ -94,12 +94,10 @@ internal fun ForgotPassword(back: () -> Unit, reset: () -> Unit) {
     }
 }
 
+internal fun passwordError(value: String) = if (value.length < 8) "Use at least 8 characters." else null
+
 private data class Passwords(val first: String = "", val confirm: String = "") {
-    val error: String? get() = when {
-        first.length < 8 -> "Use at least 8 characters."
-        first != confirm -> "Passwords do not match."
-        else -> null
-    }
+    val error: String? get() = passwordError(first) ?: "Passwords do not match.".takeIf { first != confirm }
 }
 
 @Composable
@@ -161,18 +159,11 @@ internal fun Setup(page: Page, go: (Page) -> Unit, back: () -> Unit, shop: ShopD
             2 -> "Your shop"
             else -> "How customers pay you"
         }, back)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(3) { index ->
-                    Box(Modifier.weight(1f).height(6.dp).background(if (index < step) Blue else InputBorder, CircleShape))
-                }
-            }
-            Caption("Step $step of 3 · " + when (step) {
-                1 -> "Your account"
-                2 -> "Shop details"
-                else -> "Payment methods"
-            })
-        }
+        StepProgress(step, when (step) {
+            1 -> "Your account"
+            2 -> "Shop details"
+            else -> "Payment methods"
+        })
         when (step) {
             1 -> {
                 Field("Your name", shop.owner, { shop.owner = it }, "Full name")
@@ -225,4 +216,16 @@ internal fun PaymentOptions(shop: ShopDraft) {
         }
     }
     Info(R.drawable.detail_shield, "Qist does not collect money. These details are only shown to your customers.")
+}
+
+@Composable
+internal fun StepProgress(step: Int, label: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { index ->
+                Box(Modifier.weight(1f).height(6.dp).background(if (index < step) Blue else InputBorder, CircleShape))
+            }
+        }
+        Caption("Step $step of 3 · $label")
+    }
 }

@@ -62,11 +62,11 @@ internal fun Header(title: String, back: (() -> Unit)? = null, action: (@Composa
 }
 
 @Composable
-internal fun RoundButton(icon: Int, label: String, click: () -> Unit, background: Color = Color.White) {
+internal fun RoundButton(icon: Int, label: String, click: () -> Unit, background: Color = Color.White, tint: Color = if (background == Color.White) Navy else Color.White) {
     FilledIconButton(
         onClick = click, modifier = Modifier.size(48.dp),
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = background, contentColor = if (background == Color.White) Navy else Color.White,
+            containerColor = background, contentColor = tint,
         ),
     ) { Icon(painterResource(icon), label) }
 }
@@ -97,6 +97,8 @@ internal fun Action(
 internal fun Field(
     label: String, value: String, change: (String) -> Unit, hint: String,
     phone: Boolean = false, password: Boolean = false, error: String? = null, search: Boolean = false,
+    modifier: Modifier = Modifier, numeric: Boolean = false, readOnly: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     var visible by remember { mutableStateOf(false) }
     Column {
@@ -114,10 +116,10 @@ internal fun Field(
                 }
             }
             OutlinedTextField(
-                value = value,
+                value = value, readOnly = readOnly,
                 onValueChange = { change(if (phone) it.filter(Char::isDigit).take(10) else it) },
                 singleLine = true,
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = label },
+                modifier = modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = label },
                 placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 shape = if (search) CircleShape else QistShapes.Input,
                 isError = error != null,
@@ -128,6 +130,7 @@ internal fun Field(
                 ),
                 visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = when {
+                    numeric -> KeyboardType.Number
                     phone -> KeyboardType.Phone
                     password -> KeyboardType.Password
                     else -> KeyboardType.Text
@@ -135,7 +138,7 @@ internal fun Field(
                 leadingIcon = if (!search) null else ({
                     Icon(painterResource(R.drawable.retailer_search), null, Modifier.size(18.dp))
                 }),
-                trailingIcon = if (!password) null else ({
+                trailingIcon = if (!password) trailing else ({
                     IconButton(onClick = { visible = !visible }) {
                         Icon(painterResource(if (visible) R.drawable.password_eye_off else R.drawable.password_eye),
                             if (visible) "Hide password" else "Show password")

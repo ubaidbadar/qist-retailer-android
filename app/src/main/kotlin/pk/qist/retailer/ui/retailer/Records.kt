@@ -34,23 +34,33 @@ internal enum class Status(val label: String, val color: Color, val background: 
 }
 
 internal data class Record(
-    val name: String, val model: String, val status: Status, val amount: Int, val number: Int,
+    val customer: Customer, val model: String, val status: Status, val amount: Int, val number: Int,
 ) {
-    val phone get() = "+92 300 123456$number"
+    val name get() = customer.person.name
+    val phone get() = "+92 " + customer.person.mobile.let { it.take(3) + " " + it.drop(3) }
     val imei get() = "00000000000000$number"
-    val cnic get() = "00000-000000$number-0"
-    val initials get() = name.split(" ").joinToString("") { it.take(1) }
+    val cnic get() = customer.person.cnic
+    val initials get() = name.trim().split(" ").filter(String::isNotBlank).take(2).joinToString("") { it.take(1) }
 }
 
-internal val records = listOf(
-    Record("Ali Raza", "Tecno Spark 40", Status.Active, 7500, 1),
-    Record("Sara Khan", "Samsung A16", Status.Overdue, 8200, 2),
-    Record("Usman Malik", "Infinix Hot 50", Status.Locked, 6300, 3),
-    Record("Ayesha Noor", "Redmi Note 14", Status.Active, 9600, 4),
-    Record("Hamza Ali", "Nokia X20", Status.Completed, 5100, 5),
-    Record("Bilal Ahmed", "Vivo Y29", Status.Soon, 7800, 6),
+private fun sample(name: String, model: String, status: Status, amount: Int, number: Int) = Record(
+    Customer(
+        Person(name, "300123456$number", "00000-000000$number-0"),
+        family = "Ahmed Ali", address = "Madina Town, Faisalabad",
+        documents = setOf(Document.Front, Document.Back, Document.Photo),
+        guarantor = Person("Ali Hassan", "3111234567", "00000-0000010-0"), relationship = "Brother",
+    ), model, status, amount, number,
 )
-private val phones = listOf(records[0], records[2], records[1], records[5].copy(status = Status.Pending), records[3], records[4])
+
+internal val records = listOf(
+    sample("Ali Raza", "Tecno Spark 40", Status.Active, 7500, 1),
+    sample("Sara Khan", "Samsung A16", Status.Overdue, 8200, 2),
+    sample("Usman Malik", "Infinix Hot 50", Status.Locked, 6300, 3),
+    sample("Ayesha Noor", "Redmi Note 14", Status.Active, 9600, 4),
+    sample("Hamza Ali", "Nokia X20", Status.Completed, 5100, 5),
+    sample("Bilal Ahmed", "Vivo Y29", Status.Soon, 7800, 6),
+)
+internal fun List<Record>.outstanding() = filter { it.amount > 0 && it.status != Status.Completed }
 internal val dues = listOf(Status.Today, Status.Overdue, Status.Upcoming)
 internal fun money(amount: Int) = String.format(java.util.Locale.US, "Rs. %,d", amount)
 
@@ -89,9 +99,9 @@ internal fun Summary(value: String, label: String, modifier: Modifier, color: Co
 
 @Composable
 internal fun RecordRow(record: Record, detail: String, status: Status = record.status,
-    phone: Boolean = false, amount: Boolean = false, open: (Record) -> Unit) {
+    phone: Boolean = false, amount: Boolean = false, open: ((Record) -> Unit)? = null) {
     val stacked = LocalRetailerLayout.current.stackDetails
-    Row(Modifier.fillMaxWidth().clickable { open(record) }.heightIn(min = if (phone) 64.dp else 68.dp)
+    Row(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable { open(record) }).heightIn(min = if (phone) 64.dp else 68.dp)
         .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (phone) ScreenBadge(R.drawable.phone_outline, Blue, BlueBackground, 40, 19)
@@ -133,33 +143,37 @@ private fun Filters(options: List<String>, selected: Int, choose: (Int) -> Unit)
 }
 
 @Composable
-internal fun Directory(phone: Boolean, open: (Record) -> Unit, action: () -> Unit) {
+internal fun Directory(records: List<Record>, phone: Boolean, search: () -> Unit, open: (Record) -> Unit, action: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val options = if (phone) listOf("All", "Locked", "Pending", "Active") else listOf("All", "Active", "Overdue", "Completed")
-    val rows = (if (phone) phones else records).filter { row ->
-        val term = query.trim().replace(" ", "").replace("-", "")
-        val fields = if (phone) listOf(row.name, row.model, row.imei) else listOf(row.name, row.phone, row.cnic)
-        (filter == 0 || row.status.label == options[filter]) &&
-            fields.any { it.replace(" ", "").replace("-", "").contains(term, ignoreCase = true) }
-    }
+    val source = if (phone) records.filter { it.model.isNotBlank() }.map {
+        if (it.status == Status.Soon) it.copy(status = Status.Pending) else it
+    } else records
+    val rows = source.matching(query, phone).filter { filter == 0 || it.status.label == options[filter] }
     PageColumn {
         Header(if (phone) "Phones" else "Customers") {
             if (phone) RoundButton(R.drawable.scan, "Scan IMEI", action)
             else RoundButton(R.drawable.retailer_add, "Add customer", action, Blue)
         }
-        Field("Search", query, { query = it }, if (phone) "Search IMEI, model or customer" else "Search name, phone or CNIC", search = true)
+        if (phone) Field("Search", query, { query = it }, "Search IMEI, model or customer", search = true)
+        else CustomerSearchField("", launch = search)
         Filters(options, filter) { filter = it }
-        Group(rows) { row ->
-            RecordRow(row, if (phone) row.name else row.phone, phone = phone, open = open)
-        }
+        DirectoryRows(rows, phone, open)
     }
 }
 
 @Composable
-internal fun Dues(selected: Int, choose: (Int) -> Unit, open: (Record) -> Unit) {
+internal fun DirectoryRows(rows: List<Record>, phone: Boolean, open: (Record) -> Unit) {
+    Group(rows) { row ->
+        RecordRow(row, if (phone) row.name else row.phone, phone = phone, open = open)
+    }
+}
+
+@Composable
+internal fun Dues(records: List<Record>, selected: Int, choose: (Int) -> Unit, open: (Record) -> Unit) {
     val status = dues[selected]
-    val rows = records.filter { it.status != Status.Completed }
+    val rows = records.outstanding()
     PageColumn {
         Header("Dues")
         Filters(listOf("Today", "Overdue", "Upcoming"), selected, choose)

@@ -69,6 +69,7 @@ internal fun RetailerApp() {
     var dueFilter by rememberSaveable { mutableIntStateOf(0) }
     var read by rememberSaveable { mutableStateOf(false) }
     var shop by remember { mutableStateOf(ShopDraft()) }
+    val book = remember(shop) { CustomerBook() }
     var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun go(next: Page) {
         if (next == Page.SignIn) {
@@ -79,6 +80,7 @@ internal fun RetailerApp() {
         page = next
     }
     fun back() {
+        if (book.active) return book.back()
         go(when (page) {
             Page.Shop -> Page.Account
             Page.Methods -> Page.Shop
@@ -92,10 +94,12 @@ internal fun RetailerApp() {
         dialog = title to "This action is unavailable in the static preview."
     }
     fun details(row: Record) {
+        if (page != Page.Phones) return book.open(row)
         dialog = row.name to "${row.phone}\n${row.model}\nIMEI ${row.imei}"
     }
-    BackHandler(page != Page.Home && page != Page.SignIn && page != Page.Splash, onBack = ::back)
-    val dark = page == Page.Home || page == Page.Splash
+    BackHandler(book.active || (page != Page.Home && page != Page.SignIn && page != Page.Splash), onBack = ::back)
+    val dark = !book.active && (page == Page.Home || page == Page.Splash)
+    val showTabs = page in tabs && !book.active
     val window = LocalActivity.current?.window
     SideEffect {
         if (window != null) {
@@ -112,14 +116,15 @@ internal fun RetailerApp() {
         Splash()
         return
     }
-    val authentication = when (page) {
+    val authentication = book.editor != null || when (page) {
         Page.SignIn, Page.Account, Page.Shop, Page.Methods, Page.Forgot, Page.Reset -> true
         else -> false
     }
     RetailerViewport(authentication = authentication) {
         Column(Modifier.fillMaxSize().background(if (dark) Navy else Canvas).statusBarsPadding()) {
-            Box(Modifier.weight(1f).background(Canvas).then(if (page in tabs) Modifier else Modifier.navigationBarsPadding())) {
-                key(page) {
+            Box(Modifier.weight(1f).background(Canvas).then(if (showTabs) Modifier else Modifier.navigationBarsPadding())) {
+                if (book.active) CustomerFlow(book, ::preview)
+                else key(page) {
                     when (page) {
                         Page.SignIn -> SignIn(::go)
                         Page.Account, Page.Shop, Page.Methods -> Setup(page, ::go, ::back, shop)
@@ -127,11 +132,11 @@ internal fun RetailerApp() {
                         Page.Reset, Page.Change -> ResetPassword(page == Page.Change, ::back) {
                             go(if (page == Page.Change) Page.More else Page.SignIn)
                         }
-                        Page.Home -> Home(shop, ::go, { dueFilter = it; go(Page.Dues) }, ::details, ::preview)
-                        Page.Customers, Page.Phones -> Directory(page == Page.Phones, ::details) {
-                            preview(if (page == Page.Phones) "Scan IMEI" else "Add customer")
+                        Page.Home -> Home(book.rows, shop, ::go, { dueFilter = it; go(Page.Dues) }, ::details, ::preview)
+                        Page.Customers, Page.Phones -> Directory(book.rows, page == Page.Phones, { book.search = "" }, ::details) {
+                            if (page == Page.Phones) preview("Scan IMEI") else book.editor = Editor.Add
                         }
-                        Page.Dues -> Dues(dueFilter, { dueFilter = it }, ::details)
+                        Page.Dues -> Dues(book.rows, dueFilter, { dueFilter = it }, ::details)
                         Page.More -> More(shop, ::go, ::preview)
                         Page.Inbox -> Inbox(read, { read = true }, ::back)
                         Page.Payments -> PageColumn {
@@ -142,7 +147,7 @@ internal fun RetailerApp() {
                     }
                 }
             }
-            if (page in tabs) Navigation(page, ::go)
+            if (showTabs) Navigation(page, ::go)
         }
     }
     dialog?.let { (title, message) ->

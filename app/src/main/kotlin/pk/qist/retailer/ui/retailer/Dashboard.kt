@@ -20,7 +20,7 @@ import pk.qist.retailer.ui.theme.Divider
 import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
-internal fun Home(shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
+internal fun Home(records: List<Record>, shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
     open: (Record) -> Unit, preview: (String) -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(152.dp).background(Navy))
@@ -56,7 +56,7 @@ internal fun Home(shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
                     Text("Needs attention", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     TextButton({ showDues(0) }, contentPadding = PaddingValues(0.dp)) { Text("View all") }
                 }
-                records.take(2).forEachIndexed { index, row ->
+                records.outstanding().take(2).forEachIndexed { index, row ->
                     HorizontalDivider(color = Divider)
                     RecordRow(row, row.model, dues[index], amount = true, open = open)
                 }
@@ -97,7 +97,7 @@ internal fun More(shop: ShopDraft, go: (Page) -> Unit, preview: (String) -> Unit
         listOf(operations, settings).forEach { group ->
             Group(group) { item ->
                 val logout = item.icon == R.drawable.detail_logout
-                Row(Modifier.fillMaxWidth().clickable {
+                MenuRow(item.label, item.icon, if (item.icon == R.drawable.detail_language) "English" else null, logout) {
                     when (item.icon) {
                         R.drawable.detail_logout -> go(Page.SignIn)
                         R.drawable.key -> go(Page.Change)
@@ -105,13 +105,6 @@ internal fun More(shop: ShopDraft, go: (Page) -> Unit, preview: (String) -> Unit
                         R.drawable.retail_cash -> go(Page.Dues)
                         else -> preview(item.label)
                     }
-                }.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Badge(item.icon, if (logout) Destructive else Blue, if (logout) DestructiveBackground else BlueBackground)
-                    Text(item.label, Modifier.weight(1f), color = if (logout) Destructive else Navy,
-                        style = MaterialTheme.typography.titleMedium)
-                    if (item.icon == R.drawable.detail_language) Caption("English")
-                    Chevron()
                 }
             }
         }
@@ -146,5 +139,16 @@ internal fun Inbox(read: Boolean, markRead: () -> Unit, back: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun MenuRow(label: String, icon: Int, detail: String? = null, destructive: Boolean = false, click: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = click).heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QistSpacing.Item)) {
+        Badge(icon, if (destructive) Destructive else Blue, if (destructive) DestructiveBackground else BlueBackground)
+        Text(label, Modifier.weight(1f), color = if (destructive) Destructive else Navy, style = MaterialTheme.typography.titleMedium)
+        if (detail != null) Caption(detail)
+        Chevron()
     }
 }
