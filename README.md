@@ -1,15 +1,9 @@
-# Qist Retailer Android
+# Qist Retailer for Android
 
-Clean Jetpack Compose project scaffold. No app implementation or launcher activity is included.
+Static Kotlin and Jetpack Compose preview for `pk.qist.retailer`. Uses the Qist theme, Inter fonts, adaptive viewport, form state and card components adapted from [Qist Customer main](https://github.com/ubaidbadar/qist-customer/tree/c69bba9ee73ec4e75a58328cd2c585cde00f94a4).
 
-- Application ID: `pk.qist.retailer`
-- Original Gradle toolchain, version catalog and build configuration retained.
-- Read [AGENTS.md](AGENTS.md) and the [Kotlin Android skill](.agent/skills/kotlin-android-excellence/SKILL.md) before implementing features.
-- Existing source and test package folders are retained with placeholders. Rebuild shared components and state infrastructure according to the skill before adding screens.
-- CI is retained; release and visual-check workflows are intentionally not restored.
+Tap **Sign in** with empty fields to explore, or enter a ten-digit number and the demo password `retailer`. Other entries show the incorrect-password state. The three setup steps can also be explored with blank fields.
 
-Build checks (with a compatible Android SDK and Java toolchain):
+Both support choices on **Forgot password** simulate verification and open **Reset password**. **More → Change password** opens the same form. Use sample data only. No real accounts, messages, calls, payments or device changes are made. The dashboard uses local examples. Actions outside the supplied screens show a preview dialog.
 
-```sh
-./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
-```
+Build the debug APK with `./gradlew :app:assembleDebug`.

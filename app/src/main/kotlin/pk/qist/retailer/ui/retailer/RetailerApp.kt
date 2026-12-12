@@ -1,0 +1,143 @@
+package pk.qist.retailer.ui.retailer
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import pk.qist.retailer.R
+import pk.qist.retailer.ui.components.*
+import pk.qist.retailer.ui.theme.*
+import pk.qist.retailer.ui.theme.Canvas
+import pk.qist.retailer.ui.theme.Divider
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.delay
+import pk.qist.retailer.ui.layout.RetailerViewport
+
+internal enum class Page {
+    Splash, SignIn, Account, Shop, Methods, Forgot, Reset, Home, Customers, Dues, Phones, More, Inbox, Change, Payments
+}
+
+private val tabs = mapOf(
+    Page.Home to R.drawable.tab_home,
+    Page.Customers to R.drawable.retail_customers,
+    Page.Dues to R.drawable.tab_plan,
+    Page.Phones to R.drawable.phone_outline,
+    Page.More to R.drawable.menu,
+)
+
+@Composable
+private fun Navigation(page: Page, go: (Page) -> Unit) {
+    Column(Modifier.background(Color.White).navigationBarsPadding()) {
+        HorizontalDivider(color = Divider)
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            tabs.forEach { (tab, icon) ->
+                val selected = page == tab
+                val tint = if (selected) Blue else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(Modifier.weight(1f).selectable(selected, role = Role.Tab) { go(tab) }
+                    .heightIn(min = 64.dp).padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Icon(painterResource(icon), null, Modifier.size(22.dp), tint = tint)
+                    Text(tab.name, color = tint, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RetailerApp() {
+    var page by rememberSaveable { mutableStateOf(Page.Splash) }
+    var dueFilter by rememberSaveable { mutableIntStateOf(0) }
+    var read by rememberSaveable { mutableStateOf(false) }
+    var shop by remember { mutableStateOf(ShopDraft()) }
+    var dialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun go(next: Page) {
+        if (next == Page.SignIn) {
+            shop = ShopDraft()
+            read = false
+            dueFilter = 0
+        }
+        page = next
+    }
+    fun back() {
+        go(when (page) {
+            Page.Shop -> Page.Account
+            Page.Methods -> Page.Shop
+            Page.Account, Page.Forgot -> Page.SignIn
+            Page.Reset -> Page.Forgot
+            Page.Change, Page.Payments -> Page.More
+            else -> Page.Home
+        })
+    }
+    fun preview(title: String) {
+        dialog = title to "This action is unavailable in the static preview."
+    }
+    fun details(row: Record) {
+        dialog = row.name to "${row.phone}\n${row.model}\nIMEI ${row.imei}"
+    }
+    BackHandler(page != Page.Home && page != Page.SignIn && page != Page.Splash, onBack = ::back)
+    val dark = page == Page.Home || page == Page.Splash
+    val window = LocalActivity.current?.window
+    SideEffect {
+        if (window != null) {
+            val bars = WindowCompat.getInsetsController(window, window.decorView)
+            bars.isAppearanceLightStatusBars = !dark
+            bars.isAppearanceLightNavigationBars = page != Page.Splash
+        }
+    }
+    if (page == Page.Splash) {
+        LaunchedEffect(Unit) {
+            delay(1400)
+            go(Page.SignIn)
+        }
+        Splash()
+        return
+    }
+    RetailerViewport(authentication = page !in tabs) {
+        Column(Modifier.fillMaxSize().background(if (dark) Navy else Canvas).statusBarsPadding()) {
+            Box(Modifier.weight(1f).background(Canvas).then(if (page in tabs) Modifier else Modifier.navigationBarsPadding())) {
+                key(page) {
+                    when (page) {
+                        Page.SignIn -> SignIn(::go)
+                        Page.Account, Page.Shop, Page.Methods -> Setup(page, ::go, ::back, shop)
+                        Page.Forgot -> ForgotPassword(::back) { go(Page.Reset) }
+                        Page.Reset, Page.Change -> ResetPassword(page == Page.Change, ::back) {
+                            go(if (page == Page.Change) Page.More else Page.SignIn)
+                        }
+                        Page.Home -> Home(shop, ::go, { dueFilter = it; go(Page.Dues) }, ::details, ::preview)
+                        Page.Customers, Page.Phones -> Directory(page == Page.Phones, ::details) {
+                            preview(if (page == Page.Phones) "Scan IMEI" else "Add customer")
+                        }
+                        Page.Dues -> Dues(dueFilter, { dueFilter = it }, ::details)
+                        Page.More -> More(shop, ::go, ::preview)
+                        Page.Inbox -> Inbox(read, { read = true }, ::back)
+                        Page.Payments -> PageColumn {
+                            Header("Payment methods", ::back)
+                            PaymentOptions(shop)
+                        }
+                        Page.Splash -> Unit
+                    }
+                }
+            }
+            if (page in tabs) Navigation(page, ::go)
+        }
+    }
+    dialog?.let { (title, message) ->
+        AlertDialog(onDismissRequest = { dialog = null }, title = { Text(title) }, text = { Text(message) },
+            containerColor = Color.White, shape = QistShapes.Dialog,
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text("Close") } })
+    }
+}

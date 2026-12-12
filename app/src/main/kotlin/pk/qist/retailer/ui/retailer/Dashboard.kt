@@ -1,0 +1,150 @@
+package pk.qist.retailer.ui.retailer
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import pk.qist.retailer.R
+import pk.qist.retailer.ui.components.*
+import pk.qist.retailer.ui.theme.*
+import pk.qist.retailer.ui.theme.Canvas
+import pk.qist.retailer.ui.theme.Divider
+import androidx.compose.ui.text.style.TextOverflow
+
+@Composable
+internal fun Home(shop: ShopDraft, go: (Page) -> Unit, showDues: (Int) -> Unit,
+    open: (Record) -> Unit, preview: (String) -> Unit) {
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().height(152.dp).background(Navy))
+        Column(Modifier.padding(QistSpacing.Screen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Assalam o Alaikum", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(shop.displayName, color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                RoundButton(R.drawable.detail_bell, "Notifications", { go(Page.Inbox) }, DeepSurface)
+            }
+            Panel(padding = PaddingValues(20.dp)) {
+                Caption("Collected this month")
+                Text("Rs. 186,000", style = MaterialTheme.typography.headlineLarge)
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(progress = { 0.6f }, modifier = Modifier.fillMaxWidth().height(8.dp),
+                    color = Blue, trackColor = Divider, gapSize = 0.dp, drawStopIndicator = {})
+                Spacer(Modifier.height(6.dp))
+                Caption("of Rs. 310,000 expected")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Summary("5", "Due today", Modifier.weight(1f).clickable { showDues(0) }, DueAmber)
+                Summary("5", "Overdue", Modifier.weight(1f).clickable { showDues(1) }, Destructive)
+                Summary("1", "Locked", Modifier.weight(1f).clickable { go(Page.Phones) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Action("New sale", { preview("New sale") }, Modifier.weight(1f), icon = R.drawable.retailer_add)
+                Action("Collect", { showDues(0) }, Modifier.weight(1f), true, R.drawable.retail_cash, true)
+            }
+            Panel(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Needs attention", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    TextButton({ showDues(0) }, contentPadding = PaddingValues(0.dp)) { Text("View all") }
+                }
+                records.take(2).forEachIndexed { index, row ->
+                    HorizontalDivider(color = Divider)
+                    RecordRow(row, row.model, dues[index], amount = true, open = open)
+                }
+            }
+        }
+    }
+}
+
+private data class MenuItem(val label: String, val icon: Int)
+private val operations = listOf(
+    MenuItem("Reports", R.drawable.retail_chart),
+    MenuItem("Collections", R.drawable.retail_cash),
+    MenuItem("Staff", R.drawable.retail_customers),
+    MenuItem("Payment methods", R.drawable.payment_shop),
+    MenuItem("Lock rules", R.drawable.detail_lock),
+)
+private val settings = listOf(
+    MenuItem("Change password", R.drawable.key),
+    MenuItem("Language", R.drawable.detail_language),
+    MenuItem("Help and support", R.drawable.detail_help),
+    MenuItem("Log out", R.drawable.detail_logout),
+)
+
+@Composable
+internal fun More(shop: ShopDraft, go: (Page) -> Unit, preview: (String) -> Unit) {
+    PageColumn {
+        Header("More")
+        Panel(Modifier.clickable { preview(shop.displayName) }, PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Avatar(shop.displayName.take(1).uppercase(), 52)
+                Column(Modifier.weight(1f)) {
+                    Text(shop.displayName, style = MaterialTheme.typography.titleLarge, fontSize = 18.sp)
+                    Caption(shop.owner.ifBlank { "Ahmed Khan" } + " · Owner")
+                }
+                Chevron()
+            }
+        }
+        listOf(operations, settings).forEach { group ->
+            Group(group) { item ->
+                val logout = item.icon == R.drawable.detail_logout
+                Row(Modifier.fillMaxWidth().clickable {
+                    when (item.icon) {
+                        R.drawable.detail_logout -> go(Page.SignIn)
+                        R.drawable.key -> go(Page.Change)
+                        R.drawable.payment_shop -> go(Page.Payments)
+                        R.drawable.retail_cash -> go(Page.Dues)
+                        else -> preview(item.label)
+                    }
+                }.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Badge(item.icon, if (logout) Destructive else Blue, if (logout) DestructiveBackground else BlueBackground)
+                    Text(item.label, Modifier.weight(1f), color = if (logout) Destructive else Navy,
+                        style = MaterialTheme.typography.titleMedium)
+                    if (item.icon == R.drawable.detail_language) Caption("English")
+                    Chevron()
+                }
+            }
+        }
+    }
+}
+
+private data class Notice(val title: String, val subtitle: String, val icon: Int, val tint: Color, val fill: Color)
+private val inbox = listOf(
+    Notice("Installment overdue", "Sara Khan · 10 min ago", R.drawable.notice_overdue, Destructive, DestructiveBackground),
+    Notice("Phone locked", "Infinix Hot 50 · 35 min ago", R.drawable.detail_lock, Navy, Divider),
+    Notice("5 installments due today", "2 hours ago", R.drawable.detail_clock, DueAmber, DueBackground),
+    Notice("Phone setup complete", "Ali Raza · Yesterday", R.drawable.detail_check, PaidGreen, PaidBackground),
+    Notice("Phone offline for 3 days", "Bilal Ahmed · Yesterday", R.drawable.state_offline, Navy, Divider),
+)
+
+@Composable
+internal fun Inbox(read: Boolean, markRead: () -> Unit, back: () -> Unit) {
+    PageColumn {
+        Header("Notifications", back) {
+            TextButton(onClick = markRead, enabled = !read, contentPadding = PaddingValues(0.dp)) {
+                Text(if (read) "All read" else "Mark all read")
+            }
+        }
+        Group(inbox) { notice ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ScreenBadge(notice.icon, notice.tint, notice.fill, 40, 20)
+                Column {
+                    Text(notice.title, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (read) FontWeight.Normal else FontWeight.Bold)
+                    Caption(notice.subtitle)
+                }
+            }
+        }
+    }
+}
