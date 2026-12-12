@@ -8,6 +8,6 @@ Pull requests targeting main, stage or dev and pushes to dev run Retailer CI. Ru
 
 - PLAY_SERVICE_ACCOUNT_JSON contains the service account JSON for a publisher with access to Qist Retailer and its testing tracks.
 - ANDROID_KEY_ALIAS and ANDROID_KEYSTORE_PASSWORD belong to the Retailer upload key.
-- Supply ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD for a single encoded keystore. The existing split configuration uses ANDROID_KEYSTORE_B64_1, ANDROID_KEYSTORE_B64_2, ANDROID_KEYSTORE_B64_3, ANDROID_KEYSTORE_B64_4A and ANDROID_KEYSTORE_B64_4B with the store password for the key.
+- Supply ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD for a single encoded keystore. The existing split configuration takes precedence and uses ANDROID_KEYSTORE_B64_1, ANDROID_KEYSTORE_B64_2, ANDROID_KEYSTORE_B64_3, ANDROID_KEYSTORE_B64_4A and ANDROID_KEYSTORE_B64_4B with the store password for the key.
 
 If the Play secret is absent, a signed bundle is retained for manual upload and the run reports a publication failure. Manual bundles use build-retailer.txt plus one. Update that baseline after each manual upload. If Play rejects a request, review the app setup and permissions before retrying.

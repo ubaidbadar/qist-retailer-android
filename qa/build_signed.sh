@@ -11,7 +11,8 @@ require_setting() {
 require_setting ANDROID_KEYSTORE_PASSWORD
 require_setting ANDROID_KEY_ALIAS
 require_setting VERSION_CODE
-if [[ -z "${KEYSTORE_BASE64:-}" ]]; then
+if [[ -n "${KEYSTORE_B64_1:-}" ]]; then
+  KEYSTORE_BASE64=""
   for part in KEYSTORE_B64_1 KEYSTORE_B64_2 KEYSTORE_B64_3 KEYSTORE_B64_4A KEYSTORE_B64_4B; do
     require_setting "$part"
     KEYSTORE_BASE64+="${!part}"
@@ -19,12 +20,13 @@ if [[ -z "${KEYSTORE_BASE64:-}" ]]; then
   # Retailer's original split keystore uses the store password for its key.
   export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
 fi
+require_setting KEYSTORE_BASE64
 require_setting ANDROID_KEY_PASSWORD
 
 umask 077
 export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/qist-retailer-upload.jks"
 trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
-printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode --ignore-garbage > "$ANDROID_KEYSTORE_FILE"
 unset KEYSTORE_BASE64 KEYSTORE_B64_1 KEYSTORE_B64_2 KEYSTORE_B64_3 KEYSTORE_B64_4A KEYSTORE_B64_4B
 
 tasks=(:app:assembleRelease)
